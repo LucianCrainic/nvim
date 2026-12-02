@@ -119,6 +119,12 @@ Generated from the configuration with `:IdeKeyDocs`. Space is the leader.
 | `Space mr` | n | All buffers | Run an executable |
 | `Space mt` | n | All buffers | Select and configure CMake build type |
 | `Space mv` | n | All buffers | Validate Dockerfile, Compose, workflow or YAML |
+| `Space oa` | n | tex, plaintex | Toggle LaTeX build on save |
+| `Space ob` | n | tex, plaintex | Build LaTeX document with Tectonic |
+| `Space op` | n | tex, plaintex | Preview PDF in browser |
+| `Space op` | n | markdown | Preview Markdown in browser |
+| `Space os` | n | markdown | Stop Markdown preview |
+| `Space os` | n | tex, plaintex | Stop PDF preview server |
 | `Space pd` | n | All buffers | Open directory as project |
 | `Space pp` | n | All buffers | Open recent project |
 | `Space pr` | n | All buffers | Set working directory to project root |
@@ -185,6 +191,7 @@ Generated from the configuration with `:IdeKeyDocs`. Space is the leader.
 | `-` | n | All buffers | Open file explorer |
 | `[c` | n | All buffers | Previous Git hunk |
 | `]c` | n | All buffers | Next Git hunk |
+| `gd` | n | tex, plaintex | Go to LaTeX definition or included file |
 | `gd` | n | robot | Go to Robot keyword or variable definition |
 | `<M-h>` | n | All buffers | Move line or selection left |
 | `<M-h>` | x | All buffers | Move line or selection left |

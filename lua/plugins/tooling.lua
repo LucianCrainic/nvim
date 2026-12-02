@@ -51,6 +51,7 @@ return {
           shfmt = "shfmt",
           prettier = "prettier",
           taplo = "taplo",
+          ["tex-fmt"] = "tex-fmt",
         }
         local result = {}
         for formatter, command in pairs(names) do
@@ -77,6 +78,8 @@ return {
         yaml = { "prettier" },
         markdown = { "prettier" },
         toml = { "taplo" },
+        tex = { "tex-fmt" },
+        plaintex = { "tex-fmt" },
       },
     },
   },

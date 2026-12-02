@@ -28,6 +28,24 @@ return {
     opts = function() return require("ide.theme").lualine() end,
   },
   {
+    "rcarriga/nvim-notify",
+    lazy = true,
+    opts = function() return require("ide.theme").notify() end,
+  },
+  {
+    "folke/noice.nvim",
+    event = "VeryLazy",
+    -- Headless runs (tests, scripts) have no screen to float a command line on.
+    cond = function() return #vim.api.nvim_list_uis() > 0 end,
+    dependencies = { "MunifTanjim/nui.nvim", "rcarriga/nvim-notify" },
+    opts = function() return require("ide.theme").noice() end,
+    config = function(_, opts)
+      -- noice draws the command line in a float, so the reserved bottom row is no longer needed.
+      vim.o.cmdheight = 0
+      require("noice").setup(opts)
+    end,
+  },
+  {
     "akinsho/bufferline.nvim",
     version = "*",
     event = "VeryLazy",

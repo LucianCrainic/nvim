@@ -13,7 +13,8 @@ Neovim's native LSP client uses nvim-lspconfig server definitions. Open `:checkh
 | Compose, YAML, GitLab CI, GitHub Actions | yaml-language-server, yamllint, explicit schemas |
 | Shell | bash-language-server, ShellCheck, shfmt |
 | Lua | lua-language-server, StyLua |
-| JSON, TOML, Markdown | JSON language server, Taplo, Marksman; Prettier or Taplo formatting |
+| JSON, TOML, Markdown | JSON language server, Taplo, Marksman; Prettier or Taplo formatting; live browser preview |
+| LaTeX, BibTeX | texlab, Tectonic builds, tex-fmt formatting; PDF browser preview |
 
 Use `<Space>lf` to format explicitly; `:ConformInfo` explains available formatters. Ruff owns Python linting and formatting; basedpyright owns type checking. Files are not automatically reformatted on save. clangd searches parent directories for `compile_commands.json`; configure CMake with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`. For multiple build directories, provide a project `.clangd` with `CompileFlags: CompilationDatabase: <build-directory>`, or place a link to the selected compilation database in the project root. Project compiler flags and include paths belong in that database.
 
@@ -22,6 +23,14 @@ Robot files use Tree-sitter Robot v1.5.0 and RobotCode semantic tokens. Press `g
 Neovim prefers RobotCode in the project's `.venv`, `venv`, `.env`, or activated environment. If that environment contains only Robot Framework and its libraries, the Mason RobotCode server receives the selected interpreter's package directories through its own `PYTHONPATH`. Install `robotcode[languageserver]` inside the project if libraries require a different Python version from Mason's. RobotCode analysis still reports errors such as unknown keywords. Set `"robot": { "robocop": true }` in the project's `.nvim-ide.json` to opt into Robocop style diagnostics.
 
 RobotCode profiles and `robot.toml` control project settings. See [project workflows](PROJECTS.md) for running tests and collecting reports. For debugging, install the `debugger` extra in the project environment, set a breakpoint on a keyword line with `Space db`, and start the current suite with `Space dc`.
+
+## Documents
+
+`.tex` files open as LaTeX. Saving a `.tex` buffer builds its document with Tectonic in the background, and the PDF is written beside the main file. A file containing `\documentclass` is its own document. A part loaded with `\input` or `\include` builds the main file in the nearest parent directory that has one, preferring a main file that names the part. A `% !TEX root = main.tex` comment in the first five lines overrides the search. A directory with `Tectonic.toml` runs `tectonic -X build` and uses the newest PDF under `build/`. A shared preamble that no document includes is not built on save. Tectonic errors and warnings become diagnostics on their lines, and overfull or underfull box warnings become hints. `Space oa` turns build on save off or on, and `Space ob` builds on demand.
+
+texlab supplies completion, `gd` to labels, citations, macros and `\input` files, references and BibTeX formatting. It recognizes `\ref`-style commands only, so when it starts, Neovim scans the project's `.tex`, `.sty` and `.cls` files for macros such as `\newcommand{\secref}[1]{Section~\ref{#1}}`. Macros whose body uses a reference, `\label` or `\cite` command are passed to texlab, so completion, `gd` and unused label checks work inside them. Run `:lsp restart` after defining a new macro of this kind.
+
+`Space op` previews the current document in the default browser. For LaTeX it builds the PDF if it is missing or stale, then opens a page served from `127.0.0.1` on a free port. The page reloads the PDF a moment after each rebuild, from any source including a terminal, Tectonic keeps the PDF document identifier stable across rebuilds, which PDF.js-based viewers such as Firefox's use to restore the previous page and zoom. For Markdown, live-preview.nvim renders the buffer and updates it while typing, without saving. Its server roots at the working directory so relative images resolve, and falls back to the file's directory for files outside it. `Space os` stops the preview server for the current document type.
 
 YAML schemas are restricted to `.github/workflows/`, `.gitlab-ci.yml`, `.gitlab/ci/`, and conventional Compose filenames. For GitLab templates elsewhere, add a first-line modeline `# yaml-language-server: $schema=https://json.schemastore.org/gitlab-ci.json`; modelines can also override an automatic association. The GitLab `!reference` tag is recognized. Schemas require network access on first use and cannot replace server-side GitLab CI validation or `actionlint`; Compose files can be checked with `docker compose config`.
 

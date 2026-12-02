@@ -14,6 +14,7 @@ local palette = {
   purple = "#d3869b",
   red = "#fb4934",
 }
+M.palette = palette
 
 local robot_tokens = {
   ["@markup.heading"] = {
@@ -61,6 +62,9 @@ local transparent_groups = {
   "CmpDocumentation",
   "NoicePopup",
   "NoicePopupBorder",
+  "NoiceCmdlinePopup",
+  "NoicePopupmenu",
+  "NoiceMini",
   "TermNormal",
   "TerminalNormal",
   "AlphaNormal",
@@ -100,8 +104,23 @@ local function colorscheme_options()
   }
 end
 
+local function apply_noice_highlights()
+  local set = vim.api.nvim_set_hl
+  set(0, "NoiceCmdlinePopupBorder", { fg = palette.gold })
+  set(0, "NoiceCmdlinePopupTitle", { fg = palette.gold, bold = true })
+  set(0, "NoiceCmdlineIcon", { fg = palette.gold })
+  set(0, "NoiceCmdlinePopupBorderSearch", { fg = palette.aqua })
+  set(0, "NoiceCmdlineIconSearch", { fg = palette.aqua })
+  set(0, "NoiceCmdlinePopupBorderLua", { fg = palette.blue })
+  set(0, "NoiceCmdlineIconLua", { fg = palette.blue })
+end
+
 local function apply_highlights()
   apply_transparency()
+  apply_noice_highlights()
+  -- Gruvbox leaves @module uncolored for code namespaces, but LaTeX uses it for \begin, \end,
+  -- \section and \documentclass, which would otherwise look like plain prose.
+  vim.api.nvim_set_hl(0, "@module.latex", { link = "Type" })
   for link, tokens in pairs(robot_tokens) do
     for _, token in ipairs(tokens) do
       vim.api.nvim_set_hl(0, "@lsp.type." .. token .. ".robot", { link = link })
@@ -132,16 +151,30 @@ function M.toggle_transparency()
   vim.notify("Neovim transparency " .. (M.transparent and "enabled" or "disabled"))
 end
 
+local icons = require "ide.icons"
+local round = icons.separator
+
+local recording_group = vim.api.nvim_create_augroup("IdeStatuslineRecording", { clear = true })
+vim.api.nvim_create_autocmd({ "RecordingEnter", "RecordingLeave" }, {
+  group = recording_group,
+  -- reg_recording() still reports the register during RecordingLeave, so refresh after it clears.
+  callback = function()
+    vim.schedule(function()
+      if package.loaded.lualine then require("lualine").refresh() end
+    end)
+  end,
+})
+
 function M.lualine()
   local bg = M.transparent and "NONE" or palette.panel
   local function line_theme(accent)
     return {
       a = { fg = palette.background, bg = accent, gui = "bold" },
-      b = { fg = palette.muted, bg = bg },
+      b = { fg = accent, bg = palette.active },
       c = { fg = palette.text, bg = bg },
       x = { fg = palette.muted, bg = bg },
-      y = { fg = palette.dim, bg = bg },
-      z = { fg = palette.text, bg = palette.active, gui = "bold" },
+      y = { fg = palette.muted, bg = palette.active },
+      z = { fg = palette.background, bg = accent, gui = "bold" },
     }
   end
 
@@ -160,6 +193,11 @@ function M.lualine()
     return names[1]
   end
 
+  local function recording()
+    local register = vim.fn.reg_recording()
+    return register ~= "" and ("recording @" .. register) or ""
+  end
+
   return {
     options = {
       theme = {
@@ -173,24 +211,48 @@ function M.lualine()
       },
       globalstatus = true,
       component_separators = "",
-      section_separators = "",
+      section_separators = { left = round.right, right = round.left },
       disabled_filetypes = { statusline = { "alpha", "neo-tree", "neo-tree-popup" } },
       refresh = { statusline = 1000, tabline = 1000, winbar = 1000 },
     },
     sections = {
-      lualine_a = { { "mode", fmt = function(mode) return vim.o.columns < 55 and mode:sub(1, 1) or mode end } },
+      lualine_a = {
+        {
+          "mode",
+          separator = { left = round.left, right = round.right },
+          fmt = function(mode)
+            local icon = icons.mode[mode] or icons.mode.NORMAL
+            if vim.o.columns < 55 then return icon .. " " .. mode:sub(1, 1) end
+            return icon .. " " .. mode
+          end,
+        },
+      },
       lualine_b = {
         {
           "branch",
-          icon = "",
+          icon = icons.git.branch,
           cond = wide(72),
           fmt = function(branch)
             return vim.fn.strchars(branch) > 24 and vim.fn.strcharpart(branch, 0, 23) .. "…" or branch
           end,
         },
-        { "diff", cond = wide(106), symbols = { added = "+", modified = "~", removed = "−" } },
+        {
+          "diff",
+          cond = wide(106),
+          symbols = {
+            added = icons.git.added .. " ",
+            modified = icons.git.modified .. " ",
+            removed = icons.git.removed .. " ",
+          },
+          diff_color = {
+            added = { fg = palette.green },
+            modified = { fg = palette.blue },
+            removed = { fg = palette.red },
+          },
+        },
       },
       lualine_c = {
+        { "filetype", icon_only = true, padding = { left = 1, right = 0 } },
         {
           "filename",
           path = 4,
@@ -201,20 +263,38 @@ function M.lualine()
             if vim.fn.strchars(filename) <= limit then return filename end
             return "…" .. vim.fn.strcharpart(filename, vim.fn.strchars(filename) - limit + 1)
           end,
-          symbols = { modified = "●", readonly = "", unnamed = "[No Name]" },
+          symbols = { modified = "●", readonly = icons.file.readonly, unnamed = "[No Name]" },
         },
+        { recording, icon = icons.recording, color = { fg = palette.red, gui = "bold" } },
       },
       lualine_x = {
-        { "diagnostics", sections = { "error", "warn" }, symbols = { error = " ", warn = " " } },
-        { lsp_clients, cond = wide(94), icon = "󰘦", color = { fg = palette.aqua, bg = bg } },
+        {
+          "diagnostics",
+          sections = { "error", "warn", "info", "hint" },
+          symbols = {
+            error = icons.diagnostics.error .. " ",
+            warn = icons.diagnostics.warn .. " ",
+            info = icons.diagnostics.info .. " ",
+            hint = icons.diagnostics.hint .. " ",
+          },
+        },
+        { lsp_clients, cond = wide(94), icon = icons.file.lsp, color = { fg = palette.aqua } },
         {
           "encoding",
           cond = function() return vim.o.columns >= 94 and vim.bo.fileencoding ~= "" and vim.bo.fileencoding ~= "utf-8" end,
         },
-        { "filetype", icons_enabled = false, cond = wide(62) },
       },
-      lualine_y = { { "progress", cond = wide(126) } },
-      lualine_z = { { "location", fmt = function(location) return (location:gsub("%s", "")) end } },
+      lualine_y = {
+        { "filetype", icons_enabled = false, cond = wide(62) },
+        { "progress", cond = wide(126) },
+      },
+      lualine_z = {
+        {
+          "location",
+          separator = { left = round.left, right = round.right },
+          fmt = function(location) return icons.file.location .. " " .. (location:gsub("%s", "")) end,
+        },
+      },
     },
     extensions = { "neo-tree", "quickfix", "lazy" },
   }
@@ -272,6 +352,90 @@ function M.bufferline()
       sort_by = "insert_after_current",
       themable = true,
     },
+  }
+end
+
+function M.notify()
+  return {
+    stages = "fade",
+    render = "wrapped-compact",
+    timeout = 2500,
+    max_width = 60,
+    top_down = true,
+    -- nvim-notify blends its fade animation against this colour when Normal is transparent.
+    background_colour = palette.background,
+    icons = {
+      ERROR = icons.diagnostics.error .. " ",
+      WARN = icons.diagnostics.warn .. " ",
+      INFO = icons.diagnostics.info .. " ",
+      DEBUG = icons.bug .. " ",
+      TRACE = "✎ ",
+    },
+  }
+end
+
+-- Message routes decide where noisy Neovim messages end up once noice owns the UI.
+-- Each route is { filter = {...}, view = "mini" | "notify" | ..., opts = { skip = true } }.
+local function noice_routes()
+  return {
+    -- Routine write/undo/change feedback stays visible, but in the quiet corner view instead of a toast.
+    {
+      view = "mini",
+      filter = {
+        event = "msg_show",
+        any = {
+          { find = "%d+L, %d+B" },
+          { find = "; after #%d+" },
+          { find = "; before #%d+" },
+          { find = "%d+ fewer lines" },
+          { find = "%d+ more lines" },
+          { find = "%d+ lines yanked" },
+          { find = "%d+ lines [<>]ed" },
+        },
+      },
+    },
+    -- Search wrap-around is already obvious from the cursor jump.
+    { filter = { event = "msg_show", find = "^search hit %u+" }, opts = { skip = true } },
+    -- Hover on a symbol without documentation is not worth interrupting for.
+    { filter = { event = "notify", find = "^No information available$" }, opts = { skip = true } },
+  }
+end
+
+function M.noice()
+  return {
+    cmdline = {
+      view = "cmdline_popup",
+      format = {
+        cmdline = { icon = icons.cmdline.cmdline },
+        search_down = { icon = icons.cmdline.search .. " " .. icons.cmdline.down },
+        search_up = { icon = icons.cmdline.search .. " " .. icons.cmdline.up },
+        filter = { icon = "$" },
+        lua = { icon = icons.cmdline.lua },
+        help = { icon = icons.cmdline.help },
+      },
+    },
+    views = {
+      cmdline_popup = {
+        position = { row = "40%", col = "50%" },
+        size = { width = 64, height = "auto" },
+        border = { style = "rounded", padding = { 0, 1 } },
+      },
+    },
+    lsp = {
+      override = {
+        ["vim.lsp.util.convert_input_to_markdown_lines"] = true,
+        ["vim.lsp.util.stylize_markdown"] = true,
+      },
+      -- Blink already renders signature help; two providers would fight over the same float.
+      signature = { enabled = false },
+    },
+    presets = {
+      bottom_search = false,
+      command_palette = false,
+      long_message_to_split = true,
+      lsp_doc_border = true,
+    },
+    routes = noice_routes(),
   }
 end
 

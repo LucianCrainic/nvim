@@ -12,6 +12,8 @@ FILES = {
     ".hidden-fixture": "visible-with-hidden-only\n",
     "ignored-only.txt": "visible-with-no-ignore-only\n",
     ".nvim-ide.json": '{"cmake":{"build_dir":"build-debug"}}\n',
+    "paper/main.tex": "\\documentclass{article}\n\\newcommand{\\secref}[1]{Section~\\ref{#1}}\n\\begin{document}\n\\section{Intro}\\label{sec:intro}\nSee \\ref{sec:intro} and \\secref{sec:chapter}.\n\\input{chapters/intro}\n\\end{document}\n",
+    "paper/chapters/intro.tex": "\\section{Chapter}\\label{sec:chapter}\nIncluded chapter.\n",
     "README.md": "# Sample project\n\nTODO: search this marker PTY_GREP_TARGET.\n\n```python\nprint(42)\n```\n",
     "CMakeLists.txt": """
         cmake_minimum_required(VERSION 3.15)

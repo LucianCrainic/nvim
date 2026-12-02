@@ -4,6 +4,8 @@ function M.setup()
     extension = { robot = "robot", resource = "robot" },
     pattern = { [".*[Dd]ockerfile.*"] = "dockerfile" },
   }
+  require("languages.latex").setup()
+  require("languages.markdown").setup()
   local map = require("core.keys").map
   map({ "n", "x" }, "<leader>ca", vim.lsp.buf.code_action, "Code actions")
   map("n", "<leader>cr", vim.lsp.buf.rename, "Rename symbol")

@@ -121,6 +121,7 @@ local files = {
   { "config/data.json", "json", "jsonls", "vscode-json-language-server" },
   { "config/data.toml", "toml", "taplo", "taplo" },
   { "README.md", "markdown", "marksman", "marksman" },
+  { "paper/main.tex", "tex", "texlab", "texlab" },
 }
 
 for _, item in ipairs(files) do
@@ -147,6 +148,74 @@ check("Tree-sitter parses C, C++, Python, YAML, Markdown, TOML and Lua", functio
     assert(parser:parse()[1])
     assert(vim.treesitter.query.get(parser:lang(), "highlights"), "Missing highlights query for " .. item[2])
   end
+end)
+
+check("gd follows a LaTeX \\input to the included file through texlab", function()
+  if optional "texlab" then return optional "texlab" end
+  local buf = open("paper/main.tex", "tex")
+  client_for(buf, "texlab")
+  vim.api.nvim_win_set_cursor(0, { 6, 10 })
+  vim.api.nvim_feedkeys("gd", "x", false)
+  wait(
+    "gd to open chapters/intro.tex",
+    function() return vim.endswith(vim.api.nvim_buf_get_name(0), "chapters/intro.tex") end
+  )
+end)
+
+check("texlab follows a project-defined reference macro", function()
+  if optional "texlab" then return optional "texlab" end
+  local buf = open("paper/main.tex", "tex")
+  local client = client_for(buf, "texlab")
+  assert(
+    vim.tbl_contains(client.settings.texlab.experimental.labelReferenceCommands, "secref"),
+    vim.inspect(client.settings.texlab.experimental)
+  )
+  local result = request(client, "textDocument/definition", position(5, "sec:chapter", client), buf)
+  assert(target_contains(result, "chapters/intro.tex"), vim.inspect(result))
+end)
+
+check("Saving an included LaTeX part builds its main document", function()
+  if optional "tectonic" then return optional "tectonic" end
+  local buf = open("paper/chapters/intro.tex", "tex")
+  vim.api.nvim_buf_set_lines(buf, 1, 1, false, { "\\undefinedmacro" })
+  vim.cmd "silent write"
+  local diagnostic = wait("a Tectonic error in the included part", function()
+    return vim.iter(vim.diagnostic.get(buf)):find(function(d) return d.source == "tectonic" end)
+  end)
+  assert(diagnostic.lnum == 1, vim.inspect(diagnostic))
+  vim.api.nvim_buf_set_lines(buf, 1, 2, false, {})
+  vim.cmd "silent write"
+  wait("the included part to build cleanly", function()
+    return not vim.iter(vim.diagnostic.get(buf)):any(function(d) return d.source == "tectonic" end)
+  end)
+end)
+
+check("Tectonic builds on save, reports errors and serves the PDF preview", function()
+  if optional "tectonic" then return optional "tectonic" end
+  local latex = require "languages.latex"
+  local opened
+  local ui_open = vim.ui.open
+  vim.ui.open = function(url) opened = url end
+  local buf = open("paper/main.tex", "tex")
+  local function tectonic_errors()
+    return vim.tbl_filter(function(d) return d.source == "tectonic" end, vim.diagnostic.get(buf))
+  end
+  vim.api.nvim_buf_set_lines(buf, 4, 4, false, { "\\undefinedmacro" })
+  vim.cmd "silent write"
+  local diagnostic = wait("a Tectonic error", function() return tectonic_errors()[1] end)
+  assert(diagnostic.lnum == 4, vim.inspect(diagnostic))
+  vim.api.nvim_buf_set_lines(buf, 4, 5, false, {})
+  vim.cmd "silent write"
+  wait(
+    "a clean Tectonic build",
+    function() return #tectonic_errors() == 0 and vim.uv.fs_stat(vim.fs.joinpath(root, "paper", "main.pdf")) end
+  )
+  latex.preview(buf)
+  local url = wait("the preview URL", function() return opened end)
+  vim.ui.open = ui_open
+  local response = vim.system({ "curl", "-s", url .. "document.pdf" }):wait()
+  latex.stop()
+  assert(response.code == 0 and response.stdout:sub(1, 5) == "%PDF-", "The preview server did not return the PDF")
 end)
 
 check("clangd definitions, references and compilation diagnostics", function()

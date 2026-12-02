@@ -14,6 +14,7 @@ local groups = {
   h = { "Help", "󰋖" },
   l = { "Language server", "󰘦" },
   m = { "Build and run", "󰙅" },
+  o = { "Documents and previews", "󰈙" },
   p = { "Projects", "󰏖" },
   q = { "Sessions and quit", "󰗼" },
   r = { "Replace", "󰛔" },
