@@ -1,6 +1,18 @@
-# Neovim IDE
+<p align="center">
+  <img src="assets/nvim-banner.svg" alt="Neovim IDE — a Lua-first Neovim configuration" width="100%">
+</p>
 
-A standalone Lua configuration for Neovim 0.12. It uses transparent Gruvbox dark, a dashboard with two ASCII cats, and a Space-led WhichKey menu. A bare `nvim` opens the dashboard. Passing a filename opens that file, and passing a directory opens the project explorer.
+<p align="center">
+  <img src="https://img.shields.io/badge/version-0.1.0--dev-e8b86d?style=flat-square" alt="Version 0.1.0-dev">
+  <img src="https://img.shields.io/badge/status-work%20in%20progress-e88969?style=flat-square" alt="Work in progress">
+  <img src="https://img.shields.io/badge/Neovim-0.12%2B-57a143?style=flat-square&logo=neovim&logoColor=white" alt="Neovim 0.12 or newer">
+  <img src="https://img.shields.io/badge/Lua-5.1%20%2F%20LuaJIT-6869ab?style=flat-square&logo=lua&logoColor=white" alt="Lua 5.1 and LuaJIT">
+  <img src="https://img.shields.io/badge/plugins-lazy.nvim-8269a8?style=flat-square" alt="lazy.nvim plugin manager">
+</p>
+
+<p align="center">A standalone, Lua-first Neovim setup for project work, language tooling, and a keyboard-driven workflow.</p>
+
+This is an early development release. Interfaces, defaults, and plugin choices may still change. The configuration targets Neovim 0.12+, uses lazy.nvim for plugin management, and applies a transparent Gruvbox dark theme. A bare `nvim` opens the dashboard; passing a filename opens it directly, while passing a directory opens the project explorer.
 
 ## Start here
 
