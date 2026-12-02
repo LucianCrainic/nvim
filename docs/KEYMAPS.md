@@ -192,6 +192,7 @@ Generated from the configuration with `:IdeKeyDocs`. Space is the leader.
 | `[c` | n | All buffers | Previous Git hunk |
 | `]c` | n | All buffers | Next Git hunk |
 | `gd` | n | tex, plaintex | Go to LaTeX definition or included file |
+| `gd` | n | c, cpp, c.doxygen, cpp.doxygen, python, lua, sh, bash, cmake | Go to definition |
 | `gd` | n | robot | Go to Robot keyword or variable definition |
 | `<M-h>` | n | All buffers | Move line or selection left |
 | `<M-h>` | x | All buffers | Move line or selection left |

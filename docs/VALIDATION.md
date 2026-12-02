@@ -21,7 +21,7 @@ The headless suite passed 34 assertions with all required tools installed.
 | C and C++ | Both filetypes and parsers, clangd attachment, definition and references, diagnostics for an unknown identifier, header and compile flags from a separate CMake build directory, source/header switching, and clang-format through Conform |
 | Python | Parser, project-local interpreter selection, Basedpyright and Ruff attachment, type and lint diagnostics, and one hover provider |
 | CMake and Make | NeoCMake attachment and Makefile recognition. The task suite also builds through both tools. |
-| Robot Framework | RobotCode on `.robot` and `.resource`, Tree-sitter parsing and highlighting after `Test Tags`, `gd` into a resource, keyword completion, Python library navigation, test symbols, and diagnostics for an unknown keyword |
+| Robot Framework | RobotCode on `.robot` and `.resource`, Tree-sitter parsing after `Test Tags`, grammar colours for single-star headers, `GROUP`, `FOR` separators, Python conditions, item access, escapes and the Comments section, incremental repainting after a header is removed and restored, VSCode's semantic token styles, `gd` into a resource, keyword completion, Python library navigation, test symbols, and diagnostics for an unknown keyword |
 | Dockerfile | Prefix and suffix forms of custom Dockerfile names, language server attachment, and invalid instruction diagnostics |
 | Docker Compose | YAML server attachment and Compose schema selection for `compose.yaml` and `docker-compose.yml`. The validation shortcut also completed `docker compose config --quiet` on a valid sample without a running container. |
 | GitLab CI | YAML server attachment and GitLab schema selection for the main file and a template under `.gitlab/ci/` |

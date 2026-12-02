@@ -119,6 +119,30 @@ FILES = {
             This Keyword Does Not Exist
     """,
     "robot/arguments.txt": "--loglevel\nDEBUG\n",
+    # Outside robot.toml's paths, so the Robot workflow checks never run it.
+    "robot_syntax/colours.robot": """
+        * Settings
+        Documentation     Uses *bold* text
+        Library           Collections    AS    Coll
+
+        *** Variables ***
+        ${PATH}           %{HOME}/data\\\\dir
+        @{ITEMS}          a    b
+
+        *** Test Cases ***
+        Loops
+            GROUP    Named
+                FOR    ${i}    IN RANGE    3
+                    IF    $i > 1 and ${i} != 2
+                        Log    ${ITEMS}[0]    # trailing comment
+                    END
+                END
+            END
+            ${value}=    Set Variable    ${{ len($ITEMS) }}
+
+        *** Comments ***
+        Free text
+    """,
     "Dockerfile.custom": "FROM alpine:3.22\nRUN printf 'fixture\\n'\n",
     "build.container.Dockerfile": "FROM alpine:3.22\nCMD [\"true\"]\n",
     "Dockerfile.invalid": "FROM alpine:3.22\nNOTANINSTRUCTION broken\n",

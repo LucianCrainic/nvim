@@ -6,6 +6,7 @@ function M.setup()
   }
   require("languages.latex").setup()
   require("languages.markdown").setup()
+  require("languages.robot_syntax").setup()
   local map = require("core.keys").map
   map({ "n", "x" }, "<leader>ca", vim.lsp.buf.code_action, "Code actions")
   map("n", "<leader>cr", vim.lsp.buf.rename, "Rename symbol")
@@ -18,6 +19,10 @@ function M.setup()
   map("n", "<leader>ci", "<cmd>ConformInfo<cr>", "Formatter information")
   map("n", "<leader>cl", function() require("lint").try_lint() end, "Run configured linters")
   map("n", "gd", vim.lsp.buf.definition, "Go to Robot keyword or variable definition", { ft = "robot" })
+  -- Vim's built-in gd only searches the current file for the word; use the language server where one is configured.
+  map("n", "gd", vim.lsp.buf.definition, "Go to definition", {
+    ft = { "c", "cpp", "c.doxygen", "cpp.doxygen", "python", "lua", "sh", "bash", "cmake" },
+  })
   map("n", "<leader>ld", vim.lsp.buf.definition, "Go to definition")
   map("n", "<leader>lD", vim.lsp.buf.declaration, "Go to declaration")
   map("n", "<leader>li", vim.lsp.buf.implementation, "Go to implementation")

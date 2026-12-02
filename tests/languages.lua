@@ -277,7 +277,7 @@ check("Basedpyright type checking and Ruff lint attach concurrently", function()
   diagnostics(buf, function(value) return tostring(value.code) == "F401" end)
 end)
 
-check("Robot Tree-sitter parses Test Tags and highlights later sections", function()
+check("Robot Tree-sitter parses Test Tags for folds and spell regions", function()
   local buf = open("robot/pass.robot", "robot")
   local ok, parser = pcall(vim.treesitter.get_parser, buf, "robot")
   if not ok or not parser then
@@ -285,8 +285,98 @@ check("Robot Tree-sitter parses Test Tags and highlights later sections", functi
     return "install the Robot parser"
   end
   assert(not parser:parse()[1]:root():has_error(), "Valid Robot syntax produced a Tree-sitter error")
-  local captures = vim.treesitter.get_captures_at_pos(buf, 5, 2)
-  assert(vim.iter(captures):any(function(item) return item.capture == "function" end), vim.inspect(captures))
+end)
+
+-- The robot_syntax group with the highest priority on the first character of `text` in `row`.
+local function robot_group(buf, row, text)
+  local line = vim.api.nvim_buf_get_lines(buf, row - 1, row, true)[1]
+  local col = assert(line:find(text, 1, true), text .. " is absent from line " .. row) - 1
+  local best
+  local ns = require("languages.robot_syntax").namespace
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, ns, { row - 1, 0 }, { row - 1, -1 }, { details = true })) do
+    local details = mark[4]
+    if mark[3] <= col and col < details.end_col and (not best or details.priority > best.priority) then
+      best = details
+    end
+  end
+  return best and best.hl_group
+end
+
+-- Every painted span must equal a fresh tokenization of the whole buffer.
+local function robot_paint_matches(buf)
+  local grammar = require "languages.robot_grammar"
+  local ns = require("languages.robot_syntax").namespace
+  local painted, expected = {}, {}
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })) do
+    table.insert(painted, ("%d:%d-%d %s"):format(mark[2], mark[3], mark[4].end_col, mark[4].hl_group))
+  end
+  local state = grammar.initial_state()
+  for row, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
+    local spans
+    spans, state = grammar.tokenize(line, state)
+    for _, span in ipairs(spans) do
+      if span[2] > span[1] then
+        table.insert(expected, ("%d:%d-%d %s.robot"):format(row - 1, span[1], span[2], span[3]))
+      end
+    end
+  end
+  table.sort(painted)
+  table.sort(expected)
+  return table.concat(painted, "\n") == table.concat(expected, "\n")
+end
+
+check("Robot colours follow RobotCode's grammar where Tree-sitter's stops", function()
+  local buf = open("robot_syntax/colours.robot", "robot")
+  wait("Robot syntax extmarks", function() return robot_group(buf, 1, "* Settings") end)
+  for _, item in ipairs {
+    { 1, "* Settings", "@markup.heading" },
+    { 2, "bold", "@markup.strong" },
+    { 3, "AS", "@keyword.import" },
+    { 6, "HOME", "@variable" },
+    { 6, "\\\\", "@string.escape" },
+    { 10, "Loops", "@function" },
+    { 11, "GROUP", "@keyword" },
+    { 11, "Named", "@string" },
+    { 12, "IN RANGE", "@operator" },
+    { 13, "and", "@keyword" },
+    { 13, "1", "@number" },
+    { 14, "[", "@punctuation.special" },
+    { 14, "# trailing", "@comment" },
+    { 18, "Set Variable", "@function.call" },
+    { 18, "len", "@function.builtin" },
+    { 21, "Free text", "@comment" },
+  } do
+    local group = robot_group(buf, item[1], item[2])
+    assert(group == item[3] .. ".robot", ("line %d %q is %s, expected %s"):format(item[1], item[2], group, item[3]))
+  end
+  -- Without its header, the test case is read as a variable in the section above.
+  vim.api.nvim_buf_set_lines(buf, 8, 9, false, {})
+  wait("Robot repaint after removing a header", function() return robot_group(buf, 9, "Loops") ~= "@function.robot" end)
+  assert(robot_paint_matches(buf), "Incremental Robot painting differs from a full tokenization")
+  vim.cmd.undo()
+  wait("Robot repaint after undo", function() return robot_group(buf, 10, "Loops") == "@function.robot" end)
+  assert(robot_paint_matches(buf), "Robot painting differs from a full tokenization after undo")
+  vim.cmd.edit { bang = true }
+end)
+
+check("RobotCode semantic tokens use VSCode's Gruvbox Dark styles", function()
+  local palette = require("gruvbox").palette
+  local function hl(name) return vim.api.nvim_get_hl(0, { name = name }) end
+  local header = hl "@lsp.type.headerSettings.robot"
+  assert(
+    header.fg == tonumber(palette.bright_red:sub(2), 16) and header.bold and header.underline and header.nocombine,
+    vim.inspect(header)
+  )
+  assert(hl("@lsp.type.variable.robot").fg == tonumber(palette.light1:sub(2), 16))
+  assert(hl("@lsp.mod.builtin.robot").italic and not hl("@lsp.mod.builtin.robot").nocombine)
+  if optional "robotcode" then return optional "robotcode" end
+  local buf = open("robot/pass.robot", "robot")
+  client_for(buf, "robotcode")
+  wait("RobotCode semantic header token", function()
+    return vim
+      .iter(vim.inspect_pos(buf, 0, 0).semantic_tokens)
+      :any(function(token) return token.opts.hl_group == "@lsp.type.headerSettings.robot" end)
+  end)
 end)
 
 check("RobotCode imports resource and Python keywords, exposes test symbols and reports invalid keywords", function()

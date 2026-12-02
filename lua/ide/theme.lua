@@ -16,24 +16,6 @@ local palette = {
 }
 M.palette = palette
 
-local robot_tokens = {
-  ["@markup.heading"] = {
-    "header",
-    "headerSettings",
-    "headerVariable",
-    "headerTestcase",
-    "headerTask",
-    "headerComment",
-    "headerKeyword",
-  },
-  ["@function"] = { "testcaseName", "keywordName" },
-  ["@function.call"] = { "keywordCall", "keywordCallInner", "nameCall" },
-  ["@keyword.import"] = { "settingImport" },
-  ["@keyword"] = { "setting", "controlFlow", "forSeparator", "var" },
-  ["@variable.parameter"] = { "namedArgument" },
-  ["@string.documentation"] = { "documentation" },
-}
-
 local transparent_groups = {
   "Normal",
   "NormalNC",
@@ -121,11 +103,7 @@ local function apply_highlights()
   -- Gruvbox leaves @module uncolored for code namespaces, but LaTeX uses it for \begin, \end,
   -- \section and \documentclass, which would otherwise look like plain prose.
   vim.api.nvim_set_hl(0, "@module.latex", { link = "Type" })
-  for link, tokens in pairs(robot_tokens) do
-    for _, token in ipairs(tokens) do
-      vim.api.nvim_set_hl(0, "@lsp.type." .. token .. ".robot", { link = link })
-    end
-  end
+  require("languages.robot_syntax").apply_highlights()
 end
 
 local function apply_colorscheme()

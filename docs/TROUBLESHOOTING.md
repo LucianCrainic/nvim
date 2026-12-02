@@ -5,7 +5,8 @@
 | Missing symbols or navigation | Run `:checkhealth vim.lsp` in the buffer. For commands managed by Mason, check `Space am`. The server's capabilities vary by language |
 | Python imports are wrong | Verify `.venv/bin/python`, the active environment and project marker. Use the project interpreter to install dependencies |
 | Robot keywords or library imports are unresolved | Check `:checkhealth vim.lsp` and the selected project environment. Mason RobotCode uses that environment’s package directories. Use project-local RobotCode when libraries require a different Python version |
-| Robot highlighting stops after Settings | Run `:TSInstall! robot` and reopen Neovim to pick up the configured Robot grammar |
+| Robot folds stop after Settings | Run `:TSInstall! robot` and reopen Neovim to pick up the configured Robot grammar |
+| Robot colours differ from VSCode | `:Inspect` names the group under the cursor. `@lsp.type` groups come from RobotCode, so check that it is attached with `:checkhealth vim.lsp`. Without it, only the grammar colours apply, as in VSCode before RobotCode starts |
 | clangd can't find a header | Configure the intended target with `Space mc` and select the matching build directory with `Space md`. Check the entry for that translation unit in `compile_commands.json` |
 | No parser or stale highlights | Run the parser bootstrap or `:TSUpdate`, then reopen the buffer. Files above the size cutoff use ordinary Vim syntax |
 | Format action does nothing | `:ConformInfo` shows available formatters. `Space lf` formats explicitly |
