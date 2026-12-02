@@ -1,0 +1,225 @@
+-- Run inside configured headless Neovim with a disposable fixture as cwd.
+local checks = { pass = 0, skip = 0, fail = 0 }
+local root = vim.uv.fs_realpath(vim.fn.getcwd())
+local strict = vim.env.NVIM_TEST_REQUIRE_TOOLS == "1"
+local wait_ms = tonumber(vim.env.NVIM_TEST_TIMEOUT) or 10000
+assert(vim.v.errmsg == "", vim.v.errmsg)
+assert(vim.uv.fs_stat(vim.fs.joinpath(root, "src", "arithmetic.c")), "Run in a fixture created by fixtures.py")
+
+local function check(name, run)
+  local ok, detail = xpcall(run, debug.traceback)
+  if ok and type(detail) == "string" then
+    checks.skip = checks.skip + 1
+    io.stdout:write(("SKIP %s (%s)\n"):format(name, detail))
+  elseif ok then
+    checks.pass = checks.pass + 1
+    io.stdout:write("PASS " .. name .. "\n")
+  else
+    checks.fail = checks.fail + 1
+    io.stderr:write(("FAIL %s\n%s\n"):format(name, detail))
+  end
+  io.stdout:flush()
+end
+
+local function optional(installed, names)
+  if installed then return end
+  assert(not strict, "Required tool is missing: " .. names)
+  return "install " .. names
+end
+
+local function open(path)
+  vim.cmd.edit { args = { vim.fs.joinpath(root, path) }, bang = true }
+  return vim.api.nvim_get_current_buf()
+end
+
+local function action(lhs)
+  local callback = vim.fn.maparg(lhs, "n", false, true).callback
+  assert(type(callback) == "function", lhs .. " lacks a registered callback")
+  return callback()
+end
+
+local function task_finished(task, expected)
+  assert(task, "No task started")
+  local terminal_states = { SUCCESS = true, FAILURE = true, CANCELED = true, DISPOSED = true }
+  assert(
+    vim.wait(wait_ms, function() return terminal_states[tostring(task.status):upper()] end, 30),
+    "Task did not exit: " .. tostring(task.name) .. " " .. tostring(task.status)
+  )
+  assert(tostring(task.status):upper() == (expected or "SUCCESS"), vim.inspect { task.name, task.status, task.result })
+  return table.concat(vim.api.nvim_buf_get_lines(task:get_bufnr(), 0, -1, false), "\n")
+end
+
+local function debug_stop(dap, launch, filename, line)
+  local event, end_event
+  dap.listeners.after.event_stopped.qa = function(_, body) event = body end
+  dap.listeners.after.event_terminated.qa = function() end_event = true end
+  local ok, err = xpcall(function()
+    action "<leader>db"
+    launch()
+    assert(
+      vim.wait(wait_ms, function()
+        local session = dap.session()
+        return end_event or (event and session and session.current_frame)
+      end, 30),
+      "Debugger did not stop"
+    )
+    local session = dap.session()
+    assert(session and session.current_frame, "Debugger terminated before reaching the breakpoint")
+    assert(event.reason == "breakpoint", vim.inspect(event))
+    local frame = session.current_frame
+    assert(frame.line == line and vim.endswith(frame.source.path, filename), vim.inspect(frame))
+    action "<leader>dc"
+    assert(vim.wait(wait_ms, function() return not dap.session() end, 30), "Debugger did not exit after Continue")
+  end, debug.traceback)
+  dap.listeners.after.event_stopped.qa = nil
+  dap.listeners.after.event_terminated.qa = nil
+  dap.clear_breakpoints()
+  if dap.session() then dap.terminate() end
+  assert(ok, err)
+end
+
+check("Shortcut registry audit including filetype-local maps", function()
+  for _, path in ipairs {
+    "src/main.cpp",
+    "invalid.py",
+    "robot/pass.robot",
+    "robot/demo.resource",
+    ".github/workflows/test.yml",
+  } do
+    open(path)
+    local issues = require("core.keys").audit()
+    assert(#issues == 0, path .. "\n" .. table.concat(issues, "\n"))
+  end
+  open "robot/pass.robot"
+  assert(vim.fn.maparg("<leader>tt", "n", false, true).desc)
+end)
+
+check("CMake configure, native build and CTest through Overseer", function()
+  local missing = optional(vim.fn.executable "cmake" == 1 and vim.fn.executable "ctest" == 1, "CMake and CTest")
+  if missing then return missing end
+  open "src/main.cpp"
+  local const = { root = root, build_dir = "build-qa", build_type = "Debug" }
+  local tasks = require "ide.tasks"
+  task_finished(tasks.configure(const))
+  assert(vim.uv.fs_stat(vim.fs.joinpath(root, "build-qa", "compile_commands.json")), "Missing compilation database")
+  task_finished(tasks.build(const))
+  task_finished(tasks.ctest(const))
+  task_finished(tasks.run_executable(vim.fs.joinpath(root, "build-qa", "check_math"), {}))
+end)
+
+check("Compiler failure exposes source location through quickfix integration", function()
+  local missing = optional(vim.fn.executable "cmake" == 1, "CMake")
+  if missing then return missing end
+  open "src/invalid.c"
+  local opts = { root = root, build_dir = "build-qa", target = "should_fail" }
+  local task = require("ide.tasks").build(opts)
+  task_finished(task, "FAILURE")
+  local output = vim.fn.getqflist()
+  assert(
+    vim.iter(output):any(function(item)
+      local name = item.filename or (item.bufnr and vim.api.nvim_buf_get_name(item.bufnr)) or ""
+      return vim.endswith(name, "invalid.c") and item.lnum == 1
+    end),
+    vim.inspect(task.result or output)
+  )
+end)
+
+check("Make runs an explicit project target through Overseer", function()
+  local missing = optional(vim.fn.executable "make" == 1, "Make")
+  if missing then return missing end
+  open "make-example/Makefile"
+  task_finished(require("ide.tasks").make "all")
+end)
+
+check("Pytest runs nearest class method and project in its virtual environment", function()
+  local env = require "languages.env"
+  local python = env.python(root)
+  local installed = python and vim.system({ python, "-c", "import pytest" }):wait().code == 0
+  local missing = optional(installed, "pytest in fixture virtual environment")
+  if missing then return missing end
+  open "pytests/test_sample.py"
+  vim.api.nvim_win_set_cursor(0, { 7, 12 })
+  local nearest = task_finished(require("ide.tasks").pytest "nearest")
+  local project = task_finished(require("ide.tasks").pytest "project")
+  assert(nearest:find("1 passed", 1, true) and project:find("2 passed", 1, true), nearest .. "\n" .. project)
+end)
+
+check("Robot nearest test, explicit argument file, suite, and HTML reports", function()
+  local env = require "languages.env"
+  local missing =
+    optional(env.executable(root, "robotcode") or env.executable(root, "robot"), "RobotCode runner or Robot Framework")
+  if missing then return missing end
+  local buf = open "robot/pass.robot"
+  local tasks = require "ide.tasks"
+  assert(tasks.robot_test_name(buf, 7) == "Uses A Resource", "Unable to select a test from a keyword line")
+  assert(tasks.robot_test_name(buf, 2) == nil, "Settings section was interpreted as a test")
+  vim.api.nvim_win_set_cursor(0, { 11, 0 })
+  local nearest = task_finished(tasks.robot("nearest", { argumentfile = "robot/arguments.txt" }))
+  local suite = task_finished(tasks.robot "file")
+  assert(
+    nearest:find("1 test, 1 passed", 1, true) and suite:find("2 tests, 2 passed", 1, true),
+    nearest .. "\n" .. suite
+  )
+  action "<leader>to"
+  local folder = vim.fs.dirname(vim.api.nvim_buf_get_name(0))
+  for _, name in ipairs { "output.xml", "log.html", "report.html" } do
+    assert(vim.uv.fs_stat(vim.fs.joinpath(folder, name)), "Missing Robot report " .. name)
+  end
+end)
+
+check("CI validation shortcut runs actionlint and reports workflow failures", function()
+  local missing = optional(vim.fn.executable "actionlint" == 1, "actionlint")
+  if missing then return missing end
+  open ".github/workflows/test.yml"
+  task_finished(action "<leader>mv")
+  open ".github/workflows/invalid.yml"
+  local failure = task_finished(action "<leader>mv", "FAILURE")
+  assert(failure:find("runs-on", 1, true) or failure:find("unsupported", 1, true), failure)
+end)
+
+check("Python DAP launch, breakpoint, active frame and continue", function()
+  local env = require "languages.env"
+  local python = env.python(root)
+  local installed = env.executable(root, "debugpy-adapter")
+    or (python and vim.system({ python, "-c", "import debugpy" }):wait().code == 0)
+  local missing = optional(installed, "debugpy adapter")
+  if missing then return missing end
+  open "scripts/debug_value.py"
+  vim.api.nvim_win_set_cursor(0, { 3, 0 })
+  local dap = require "dap"
+  debug_stop(dap, function() action "<leader>dc" end, "debug_value.py", 3)
+end)
+
+check("Native DAP launch, breakpoint, active frame and continue", function()
+  local program = vim.fs.joinpath(root, "build-qa", "check_math")
+  assert(vim.uv.fs_stat(program), "Configure and build the fixture with debug symbols first")
+  local env = require "languages.env"
+  local installed = env.executable(root, "codelldb") or env.executable(root, "lldb-dap")
+  if not installed and vim.fn.has "mac" == 1 and vim.fn.executable "xcrun" == 1 then
+    installed = vim.system({ "xcrun", "--find", "lldb-dap" }):wait().code == 0
+  end
+  local missing = optional(installed, "CodeLLDB or lldb-dap")
+  if missing then return missing end
+  open "src/main.cpp"
+  vim.api.nvim_win_set_cursor(0, { 3, 0 })
+  local dap = require "dap"
+  local config = vim.tbl_extend("force", dap.configurations.cpp[1], { program = program })
+  debug_stop(dap, function() dap.run(config) end, "main.cpp", 3)
+end)
+
+check("RobotCode DAP launch, keyword breakpoint and continue", function()
+  local env = require "languages.env"
+  local robotcode = env.executable(root, "robotcode")
+  local has_debugger = robotcode and vim.system({ robotcode, "debug-launch", "--help" }):wait().code == 0
+  local missing = optional(has_debugger, "robotcode[debugger]")
+  if missing then return missing end
+  open "robot/pass.robot"
+  vim.api.nvim_win_set_cursor(0, { 7, 0 })
+  local dap = require "dap"
+  local config =
+    vim.tbl_extend("force", dap.configurations.robot[1], { outputDir = vim.fs.joinpath(root, "build-robot-dap") })
+  debug_stop(dap, function() dap.run(config) end, "pass.robot", 7)
+end)
+
+io.stdout:write(("Workflow checks: %d passed, %d skipped, %d failed\n"):format(checks.pass, checks.skip, checks.fail))
+vim.cmd(checks.fail == 0 and "qa!" or "cquit!")
