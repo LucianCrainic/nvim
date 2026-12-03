@@ -159,6 +159,7 @@ Generated from the configuration with `:IdeKeyDocs`. Space is the leader.
 | `Space tp` | n | All buffers | Run project tests |
 | `Space tr` | n | robot, robotframework | Open latest Robot report |
 | `Space tt` | n | All buffers | Run nearest Python or Robot test |
+| `Space tv` | n | All buffers | Toggle test output panel |
 | `Space ut` | n | All buffers | Toggle transparency |
 | `Space vf` | n | All buffers | Toggle floating project terminal |
 | `Space vh` | n | All buffers | Toggle horizontal project terminal |
