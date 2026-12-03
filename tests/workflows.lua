@@ -190,6 +190,42 @@ check("Robot nearest test, explicit argument file, suite, and HTML reports", fun
   end
 end)
 
+check("Robot output panel stops a run with Ctrl-C and keeps Normal mode", function()
+  local env = require "languages.env"
+  local missing =
+    optional(env.executable(root, "robotcode") or env.executable(root, "robot"), "RobotCode runner or Robot Framework")
+  if missing then return missing end
+  local dir = vim.fs.joinpath(root, "robot_stop")
+  vim.fn.mkdir(dir, "p")
+  vim.fn.writefile({
+    "*** Test Cases ***",
+    "Slow Test",
+    "    Log To Console    started",
+    "    Sleep    60s",
+  }, vim.fs.joinpath(dir, "slow.robot"))
+  open "robot_stop/slow.robot"
+  vim.api.nvim_win_set_cursor(0, { 3, 0 })
+  local task = require("ide.tasks").robot "nearest"
+  assert(task, "No task started")
+  local buf = task:get_bufnr()
+  local started = vim.wait(
+    wait_ms,
+    function() return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false)):find("started", 1, true) end,
+    50
+  )
+  assert(started, "Slow Robot test did not start")
+  local panel = vim.fn.bufwinid(buf)
+  -- Entering Terminal mode needs the main loop, so check the guard is in place;
+  -- the PTY behaviour (click or `i` returns to Normal mode) was verified by hand.
+  local guard = vim.api.nvim_get_autocmds { group = "IdeTestPanel", event = "TermEnter", buffer = buf }
+  assert(#guard == 1, "Panel does not keep Normal mode on TermEnter")
+  vim.api.nvim_set_current_win(panel)
+  vim.api.nvim_feedkeys(vim.keycode "<C-c>", "x", false)
+  assert(vim.wait(wait_ms, function() return task:is_complete() end, 50), "Ctrl-C did not stop the Robot run")
+  assert(vim.wo[panel].winbar:find("Stopped", 1, true), "Panel status: " .. vim.wo[panel].winbar)
+  vim.cmd.wincmd "p"
+end)
+
 check("CI validation shortcut runs actionlint and reports workflow failures", function()
   local missing = optional(vim.fn.executable "actionlint" == 1, "actionlint")
   if missing then return missing end
