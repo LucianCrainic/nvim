@@ -189,6 +189,17 @@ Generated from the configuration with `:IdeKeyDocs`. Space is the leader.
 | `Space xp` | n | All buffers | Previous quickfix item |
 | `Space xq` | n | All buffers | Toggle quickfix list |
 | `Space xx` | n | All buffers | Workspace diagnostics |
+| `Space z1` | n | All buffers | Show top-level blocks only |
+| `Space z2` | n | All buffers | Show two fold levels |
+| `Space zA` | n | All buffers | Toggle fold recursively |
+| `Space zC` | n | All buffers | Close fold recursively |
+| `Space zO` | n | All buffers | Open fold recursively |
+| `Space za` | n | All buffers | Toggle fold |
+| `Space zc` | n | All buffers | Close fold |
+| `Space zf` | n | All buffers | Fold everything except the cursor |
+| `Space zm` | n | All buffers | Fold all |
+| `Space zo` | n | All buffers | Open fold |
+| `Space zr` | n | All buffers | Unfold all |
 | `-` | n | All buffers | Open file explorer |
 | `[c` | n | All buffers | Previous Git hunk |
 | `]c` | n | All buffers | Next Git hunk |

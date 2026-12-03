@@ -29,6 +29,9 @@ opt.laststatus = 3
 opt.winborder = "rounded"
 opt.foldlevel = 99
 opt.foldlevelstart = 99
+-- Moving across a closed fold with h, l, w, {, } and similar keys keeps it closed.
+-- Jumps to a target inside a fold (search, marks, %, quickfix, tags, undo) still reveal it.
+opt.foldopen = { "mark", "percent", "quickfix", "search", "tag", "undo" }
 opt.sessionoptions = { "buffers", "curdir", "folds", "help", "tabpages", "winsize", "skiprtp" }
 opt.completeopt = { "menu", "menuone", "noselect" }
 
