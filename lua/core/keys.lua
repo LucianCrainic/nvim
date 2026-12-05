@@ -14,6 +14,7 @@ local groups = {
   h = { "Help", "󰋖" },
   l = { "Language server", "󰘦" },
   m = { "Build and run", "󰙅" },
+  o = { "Documents and previews", "󰈙" },
   p = { "Projects", "󰏖" },
   q = { "Sessions and quit", "󰗼" },
   r = { "Replace", "󰛔" },
@@ -23,6 +24,7 @@ local groups = {
   v = { "Terminal", "" },
   w = { "Windows and tabpages", "󱂬" },
   x = { "Diagnostics and quickfix", "󰒡" },
+  z = { "Folds", "▸" },
 }
 
 local function normalize(key) return vim.api.nvim_replace_termcodes(key, true, true, true) end

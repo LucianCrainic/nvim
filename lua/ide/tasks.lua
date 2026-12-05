@@ -5,7 +5,8 @@ local selected_types = {}
 
 local function warn(message) vim.notify(message, vim.log.levels.WARN) end
 
-local function start(label, root, cmd, errorformat)
+local function start(label, root, cmd, opts)
+  opts = opts or {}
   local executable = env.executable(root, cmd[1])
   if not executable then
     return warn(("Executable %s is missing. Check the project environment or the dependency guide."):format(cmd[1]))
@@ -16,7 +17,12 @@ local function start(label, root, cmd, errorformat)
     args = vim.list_slice(cmd, 2),
     cwd = root,
     components = {
-      { "on_output_quickfix", errorformat = errorformat or vim.o.errorformat, open_on_exit = "failure", tail = false },
+      {
+        "on_output_quickfix",
+        errorformat = opts.errorformat or vim.o.errorformat,
+        open_on_exit = opts.open_quickfix or "failure",
+        tail = false,
+      },
       "default",
     },
   }
@@ -182,8 +188,56 @@ function M.robot_test_name(buf, row)
   end
 end
 
-local function robot_output(root)
-  return vim.fs.joinpath(vim.fn.stdpath "state", "ide", "robot", vim.fn.sha256(root):sub(1, 16))
+-- Artifact paths printed by the latest Robot run, by project root and by task.
+local robot_artifacts, task_artifacts = {}, {}
+local artifact_files = { output = "output.xml", log = "log.html", report = "report.html" }
+
+-- Robot and RobotCode finish with lines such as `Log:     /abs/path/log.html`.
+local function track_artifacts(task, root)
+  task:subscribe("on_start", function() task_artifacts[task.id] = {} end)
+  task_artifacts[task.id] = {}
+  task:subscribe("on_output_lines", function(_, lines)
+    for _, line in ipairs(lines) do
+      -- In a terminal, Robot wraps paths in OSC 8 hyperlinks (ESC ] 8 ;; url ESC \)
+      -- and colours, so strip OSC and CSI escapes before reading the path.
+      local text = line:gsub("\27%].-\27\\", ""):gsub("\27%].-\7", ""):gsub("\27%[[%d;?]*%a", ""):gsub("\r", "")
+      local kind, path = text:match "^(%a+):%s+(/.-)%s*$"
+      kind = kind and kind:lower()
+      if artifact_files[kind] then
+        task_artifacts[task.id][kind] = path
+        robot_artifacts[root] = robot_artifacts[root] or {}
+        robot_artifacts[root][kind] = path
+      end
+    end
+  end)
+end
+
+-- Before any run this session, look where Robot would have written: robot.toml's
+-- output-dir when set, otherwise the directory the runner starts in.
+local function default_artifact(root, kind)
+  local dir = root
+  local config = vim.fs.joinpath(root, "robot.toml")
+  if vim.fn.filereadable(config) == 1 then
+    for _, line in ipairs(vim.fn.readfile(config)) do
+      if line:match "^%s*%[" then break end -- Only top-level keys, not profiles.
+      local configured = line:match "^%s*output%-dir%s*=%s*[\"']([^\"']+)[\"']"
+      if configured then
+        dir = vim.startswith(configured, "/") and configured or vim.fs.joinpath(root, configured)
+        break
+      end
+    end
+  end
+  local path = vim.fs.joinpath(dir, artifact_files[kind])
+  if vim.uv.fs_stat(path) then return path end
+end
+
+local function open_artifact(path)
+  if path:match "%.html$" then
+    local _, err = vim.ui.open(path)
+    if err then warn(err) end
+  else
+    vim.cmd.edit(vim.fn.fnameescape(path))
+  end
 end
 
 function M.robot(scope, opts)
@@ -209,12 +263,7 @@ function M.robot(scope, opts)
   elseif settings.profile or settings.config then
     return warn "Install RobotCode in the project environment to run its configured profiles"
   end
-  local output_base = robot_output(root)
-  vim.fn.mkdir(output_base, "p")
-  local output, output_error = vim.uv.fs_mkdtemp(vim.fs.joinpath(output_base, "run-XXXXXX"))
-  if not output then return warn(output_error) end
   vim.list_extend(args, string_list(settings.args))
-  vim.list_extend(args, { "--outputdir", output })
   local argumentfile = opts.argumentfile or settings.argumentfile
   if type(argumentfile) == "string" and argumentfile ~= "" then
     vim.list_extend(args, { "--argumentfile", argumentfile })
@@ -225,32 +274,34 @@ function M.robot(scope, opts)
     vim.list_extend(args, { "--test", name })
   end
   table.insert(args, file or (type(settings.suite) == "string" and settings.suite or root))
-  return start("Robot " .. scope, root, args)
+  local label = scope == "nearest" and ("Robot: " .. args[#args - 1]) or ("Robot: " .. vim.fs.basename(args[#args]))
+  -- The output panel already shows failures, so keep the quickfix list closed.
+  local task = start(label, root, args, { open_quickfix = "never" })
+  if not task then return end
+  track_artifacts(task, root)
+  require("ide.test_panel").show(task, {
+    keys = {
+      {
+        "o",
+        function()
+          local path = task_artifacts[task.id].log
+          if path and vim.uv.fs_stat(path) then return open_artifact(path) end
+          warn(task:is_running() and "The Robot log is written when the run finishes" or "This run produced no log")
+        end,
+        "Open Robot log",
+        hint = "o log",
+      },
+    },
+  })
+  return task
 end
 
-local function open_robot(name)
+local function open_robot(kind)
   local root = project.root(0, robot_markers)
-  local path, newest
-  for _, candidate in ipairs(vim.fn.globpath(robot_output(root), "run-*/" .. name, false, true)) do
-    local stat = vim.uv.fs_stat(candidate)
-    if
-      stat
-      and (
-        not newest
-        or stat.mtime.sec > newest.sec
-        or (stat.mtime.sec == newest.sec and stat.mtime.nsec > newest.nsec)
-      )
-    then
-      path, newest = candidate, stat.mtime
-    end
-  end
-  if not path then return warn("Run a Robot test to generate " .. name) end
-  if name:match "%.html$" then
-    local _, err = vim.ui.open(path)
-    if err then warn(err) end
-  else
-    vim.cmd.edit(vim.fn.fnameescape(path))
-  end
+  local path = (robot_artifacts[root] or {})[kind]
+  if not (path and vim.uv.fs_stat(path)) then path = default_artifact(root, kind) end
+  if not path then return warn("Run a Robot test to generate " .. artifact_files[kind]) end
+  open_artifact(path)
 end
 
 local function run_test(scope)
@@ -348,6 +399,7 @@ function M.setup()
   map("n", "<leader>tf", function() run_test "file" end, "Run tests in current file")
   map("n", "<leader>tp", function() run_test "project" end, "Run project tests")
   map("n", "<leader>tc", function() M.ctest() end, "Run CTest")
+  map("n", "<leader>tv", function() require("ide.test_panel").toggle() end, "Toggle test output panel")
   map("n", "<leader>tC", function()
     vim.ui.input({ prompt = "CTest name regex: " }, function(pattern)
       if pattern then M.ctest { pattern = pattern } end
@@ -359,9 +411,9 @@ function M.setup()
       if path and path ~= "" then M.robot("file", { argumentfile = path }) end
     end)
   end, "Run Robot suite with an argument file", ft)
-  map("n", "<leader>tl", function() open_robot "log.html" end, "Open latest Robot log", ft)
-  map("n", "<leader>tr", function() open_robot "report.html" end, "Open latest Robot report", ft)
-  map("n", "<leader>to", function() open_robot "output.xml" end, "Open latest Robot XML output", ft)
+  map("n", "<leader>tl", function() open_robot "log" end, "Open latest Robot log", ft)
+  map("n", "<leader>tr", function() open_robot "report" end, "Open latest Robot report", ft)
+  map("n", "<leader>to", function() open_robot "output" end, "Open latest Robot XML output", ft)
 end
 
 return M

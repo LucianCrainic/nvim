@@ -56,6 +56,26 @@ function M.setup_keys()
   keys("n", "<leader>rc", function() feed "gcc" end, "Toggle comment on line")
   keys("x", "<leader>rc", function() feed "gc" end, "Toggle comment on selection")
 
+  -- zc, zo and za fail with E490 where no fold exists, for example in buffers without Tree-sitter.
+  local function fold(command)
+    return function()
+      if not pcall(vim.cmd.normal, { vim.v.count1 .. command, bang = true }) then
+        vim.notify("No fold at the cursor", vim.log.levels.INFO)
+      end
+    end
+  end
+  keys("n", "<leader>za", fold "za", "Toggle fold")
+  keys("n", "<leader>zA", fold "zA", "Toggle fold recursively")
+  keys("n", "<leader>zc", fold "zc", "Close fold")
+  keys("n", "<leader>zC", fold "zC", "Close fold recursively")
+  keys("n", "<leader>zo", fold "zo", "Open fold")
+  keys("n", "<leader>zO", fold "zO", "Open fold recursively")
+  keys("n", "<leader>zm", fold "zM", "Fold all")
+  keys("n", "<leader>zr", fold "zR", "Unfold all")
+  keys("n", "<leader>zf", fold "zMzv", "Fold everything except the cursor")
+  keys("n", "<leader>z1", function() vim.wo.foldlevel = 0 end, "Show top-level blocks only")
+  keys("n", "<leader>z2", function() vim.wo.foldlevel = 1 end, "Show two fold levels")
+
   for _, direction in ipairs {
     { key = "<M-j>", way = "down", desc = "Move line or selection down" },
     { key = "<M-k>", way = "up", desc = "Move line or selection up" },

@@ -12,6 +12,8 @@ FILES = {
     ".hidden-fixture": "visible-with-hidden-only\n",
     "ignored-only.txt": "visible-with-no-ignore-only\n",
     ".nvim-ide.json": '{"cmake":{"build_dir":"build-debug"}}\n',
+    "paper/main.tex": "\\documentclass{article}\n\\newcommand{\\secref}[1]{Section~\\ref{#1}}\n\\begin{document}\n\\section{Intro}\\label{sec:intro}\nSee \\ref{sec:intro} and \\secref{sec:chapter}.\n\\input{chapters/intro}\n\\end{document}\n",
+    "paper/chapters/intro.tex": "\\section{Chapter}\\label{sec:chapter}\nIncluded chapter.\n",
     "README.md": "# Sample project\n\nTODO: search this marker PTY_GREP_TARGET.\n\n```python\nprint(42)\n```\n",
     "CMakeLists.txt": """
         cmake_minimum_required(VERSION 3.15)
@@ -117,6 +119,30 @@ FILES = {
             This Keyword Does Not Exist
     """,
     "robot/arguments.txt": "--loglevel\nDEBUG\n",
+    # Outside robot.toml's paths, so the Robot workflow checks never run it.
+    "robot_syntax/colours.robot": """
+        * Settings
+        Documentation     Uses *bold* text
+        Library           Collections    AS    Coll
+
+        *** Variables ***
+        ${PATH}           %{HOME}/data\\\\dir
+        @{ITEMS}          a    b
+
+        *** Test Cases ***
+        Loops
+            GROUP    Named
+                FOR    ${i}    IN RANGE    3
+                    IF    $i > 1 and ${i} != 2
+                        Log    ${ITEMS}[0]    # trailing comment
+                    END
+                END
+            END
+            ${value}=    Set Variable    ${{ len($ITEMS) }}
+
+        *** Comments ***
+        Free text
+    """,
     "Dockerfile.custom": "FROM alpine:3.22\nRUN printf 'fixture\\n'\n",
     "build.container.Dockerfile": "FROM alpine:3.22\nCMD [\"true\"]\n",
     "Dockerfile.invalid": "FROM alpine:3.22\nNOTANINSTRUCTION broken\n",

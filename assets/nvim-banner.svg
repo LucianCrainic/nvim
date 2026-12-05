@@ -20,17 +20,15 @@
   <circle cx="1030" cy="330" r="220" fill="#e8b86d" opacity=".04"/>
 
   <g transform="translate(64 62)">
-    <rect width="46" height="46" rx="13" fill="url(#accent)"/>
-    <path d="M12 9v28l10-7V16l10 14 4-6L23 9h-5v17L12 9z" fill="#1b1b1d"/>
-    <text x="64" y="17" fill="#e8b86d" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700" letter-spacing="3">LCRAINIC / CONFIG</text>
+    <text x="62" y="17" fill="#e8b86d" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700" letter-spacing="1">LucianCrainic/nvim</text>
     <text x="60" y="86" fill="#f2eee7" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="58" font-weight="750" letter-spacing="-2">Neovim IDE</text>
     <text x="62" y="121" fill="#b9b4ac" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="18">A focused editor setup, built around Lua and deliberate workflows.</text>
 
     <g transform="translate(62 154)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" letter-spacing=".7">
       <g><rect width="143" height="34" rx="17" fill="#2a2d32" stroke="#596e42"/><circle cx="17" cy="17" r="4" fill="#9eae6d"/><text x="30" y="21" fill="#d8dfc7">NEOVIM 0.12+</text></g>
-      <g transform="translate(153)"><rect width="85" height="34" rx="17" fill="#2a2d32" stroke="#625e91"/><circle cx="17" cy="17" r="4" fill="#9b96cc"/><text x="30" y="21" fill="#d9d7ed">LUA 5.1</text></g>
-      <g transform="translate(248)"><rect width="115" height="34" rx="17" fill="#2a2d32" stroke="#765c89"/><circle cx="17" cy="17" r="4" fill="#b18abd"/><text x="30" y="21" fill="#e2d4e7">LAZY.NVIM</text></g>
-      <g transform="translate(373)"><rect width="103" height="34" rx="17" fill="#2a2d32" stroke="#8d654c"/><circle cx="17" cy="17" r="4" fill="#e8b86d"/><text x="30" y="21" fill="#f0ddbd">GRUVBOX</text></g>
+      <g transform="translate(153)"><rect width="100" height="34" rx="17" fill="#2a2d32" stroke="#625e91"/><circle cx="17" cy="17" r="4" fill="#9b96cc"/><text x="30" y="21" fill="#d9d7ed">LUA 5.1</text></g>
+      <g transform="translate(263)"><rect width="115" height="34" rx="17" fill="#2a2d32" stroke="#765c89"/><circle cx="17" cy="17" r="4" fill="#b18abd"/><text x="30" y="21" fill="#e2d4e7">LAZY.NVIM</text></g>
+      <g transform="translate(388)"><rect width="103" height="34" rx="17" fill="#2a2d32" stroke="#8d654c"/><circle cx="17" cy="17" r="4" fill="#e8b86d"/><text x="30" y="21" fill="#f0ddbd">GRUVBOX</text></g>
     </g>
   </g>
 

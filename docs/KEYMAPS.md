@@ -119,6 +119,12 @@ Generated from the configuration with `:IdeKeyDocs`. Space is the leader.
 | `Space mr` | n | All buffers | Run an executable |
 | `Space mt` | n | All buffers | Select and configure CMake build type |
 | `Space mv` | n | All buffers | Validate Dockerfile, Compose, workflow or YAML |
+| `Space oa` | n | tex, plaintex | Toggle LaTeX build on save |
+| `Space ob` | n | tex, plaintex | Build LaTeX document with Tectonic |
+| `Space op` | n | tex, plaintex | Preview PDF in browser |
+| `Space op` | n | markdown | Preview Markdown in browser |
+| `Space os` | n | markdown | Stop Markdown preview |
+| `Space os` | n | tex, plaintex | Stop PDF preview server |
 | `Space pd` | n | All buffers | Open directory as project |
 | `Space pp` | n | All buffers | Open recent project |
 | `Space pr` | n | All buffers | Set working directory to project root |
@@ -153,6 +159,7 @@ Generated from the configuration with `:IdeKeyDocs`. Space is the leader.
 | `Space tp` | n | All buffers | Run project tests |
 | `Space tr` | n | robot, robotframework | Open latest Robot report |
 | `Space tt` | n | All buffers | Run nearest Python or Robot test |
+| `Space tv` | n | All buffers | Toggle test output panel |
 | `Space ut` | n | All buffers | Toggle transparency |
 | `Space vf` | n | All buffers | Toggle floating project terminal |
 | `Space vh` | n | All buffers | Toggle horizontal project terminal |
@@ -182,9 +189,22 @@ Generated from the configuration with `:IdeKeyDocs`. Space is the leader.
 | `Space xp` | n | All buffers | Previous quickfix item |
 | `Space xq` | n | All buffers | Toggle quickfix list |
 | `Space xx` | n | All buffers | Workspace diagnostics |
+| `Space z1` | n | All buffers | Show top-level blocks only |
+| `Space z2` | n | All buffers | Show two fold levels |
+| `Space zA` | n | All buffers | Toggle fold recursively |
+| `Space zC` | n | All buffers | Close fold recursively |
+| `Space zO` | n | All buffers | Open fold recursively |
+| `Space za` | n | All buffers | Toggle fold |
+| `Space zc` | n | All buffers | Close fold |
+| `Space zf` | n | All buffers | Fold everything except the cursor |
+| `Space zm` | n | All buffers | Fold all |
+| `Space zo` | n | All buffers | Open fold |
+| `Space zr` | n | All buffers | Unfold all |
 | `-` | n | All buffers | Open file explorer |
 | `[c` | n | All buffers | Previous Git hunk |
 | `]c` | n | All buffers | Next Git hunk |
+| `gd` | n | tex, plaintex | Go to LaTeX definition or included file |
+| `gd` | n | c, cpp, c.doxygen, cpp.doxygen, python, lua, sh, bash, cmake | Go to definition |
 | `gd` | n | robot | Go to Robot keyword or variable definition |
 | `<M-h>` | n | All buffers | Move line or selection left |
 | `<M-h>` | x | All buffers | Move line or selection left |

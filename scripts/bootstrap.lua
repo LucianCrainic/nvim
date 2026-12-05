@@ -21,7 +21,9 @@ local function parsers()
     "dockerfile",
     "git_config",
     "gitcommit",
+    "bibtex",
     "json",
+    "latex",
     "lua",
     "make",
     "markdown",
@@ -67,6 +69,8 @@ local function tools()
     ["json-lsp"] = "vscode-json-language-server",
     taplo = "taplo",
     marksman = "marksman",
+    texlab = "texlab",
+    ["tex-fmt"] = "tex-fmt",
     prettier = "prettier",
     debugpy = "debugpy-adapter",
   }

@@ -154,17 +154,76 @@ check("Robot nearest test, explicit argument file, suite, and HTML reports", fun
   assert(tasks.robot_test_name(buf, 7) == "Uses A Resource", "Unable to select a test from a keyword line")
   assert(tasks.robot_test_name(buf, 2) == nil, "Settings section was interpreted as a test")
   vim.api.nvim_win_set_cursor(0, { 11, 0 })
-  local nearest = task_finished(tasks.robot("nearest", { argumentfile = "robot/arguments.txt" }))
-  local suite = task_finished(tasks.robot "file")
+  local source_win = vim.api.nvim_get_current_win()
+  local nearest_task = tasks.robot("nearest", { argumentfile = "robot/arguments.txt" })
+  local nearest = task_finished(nearest_task)
+  assert(vim.api.nvim_get_current_win() == source_win, "Robot output panel took focus from the source window")
+  local panel = vim.fn.bufwinid(nearest_task:get_bufnr())
+  assert(panel ~= -1, "Robot output panel did not open")
+  assert(vim.wo[panel].winbar:find("Passed", 1, true), "Robot output panel status: " .. vim.wo[panel].winbar)
+  local suite_task = tasks.robot "file"
+  local suite = task_finished(suite_task)
+  assert(vim.fn.bufwinid(suite_task:get_bufnr()) == panel, "Robot output panel was not reused for the next run")
+  local has_log_key = vim.iter(vim.api.nvim_buf_get_keymap(suite_task:get_bufnr(), "n")):any(
+    function(map) return map.lhs == "o" end
+  )
+  assert(has_log_key, "Robot output panel has no key to open the log")
+  local opened
+  local ui_open = vim.ui.open
+  vim.ui.open = function(path) opened = path end
+  vim.api.nvim_buf_call(suite_task:get_bufnr(), function() vim.api.nvim_feedkeys("o", "x", false) end)
+  vim.ui.open = ui_open
+  assert(opened and vim.endswith(opened, "/build-robot/log.html"), "Panel log key opened " .. tostring(opened))
   assert(
     nearest:find("1 test, 1 passed", 1, true) and suite:find("2 tests, 2 passed", 1, true),
     nearest .. "\n" .. suite
   )
   action "<leader>to"
   local folder = vim.fs.dirname(vim.api.nvim_buf_get_name(0))
+  -- Artifacts go where RobotCode puts them: robot.toml's output-dir in the project.
+  assert(
+    vim.fs.normalize(folder) == vim.fs.normalize(vim.fs.joinpath(root, "build-robot")),
+    "Robot artifacts were written to " .. folder
+  )
   for _, name in ipairs { "output.xml", "log.html", "report.html" } do
     assert(vim.uv.fs_stat(vim.fs.joinpath(folder, name)), "Missing Robot report " .. name)
   end
+end)
+
+check("Robot output panel stops a run with Ctrl-C and keeps Normal mode", function()
+  local env = require "languages.env"
+  local missing =
+    optional(env.executable(root, "robotcode") or env.executable(root, "robot"), "RobotCode runner or Robot Framework")
+  if missing then return missing end
+  local dir = vim.fs.joinpath(root, "robot_stop")
+  vim.fn.mkdir(dir, "p")
+  vim.fn.writefile({
+    "*** Test Cases ***",
+    "Slow Test",
+    "    Log To Console    started",
+    "    Sleep    60s",
+  }, vim.fs.joinpath(dir, "slow.robot"))
+  open "robot_stop/slow.robot"
+  vim.api.nvim_win_set_cursor(0, { 3, 0 })
+  local task = require("ide.tasks").robot "nearest"
+  assert(task, "No task started")
+  local buf = task:get_bufnr()
+  local started = vim.wait(
+    wait_ms,
+    function() return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false)):find("started", 1, true) end,
+    50
+  )
+  assert(started, "Slow Robot test did not start")
+  local panel = vim.fn.bufwinid(buf)
+  -- Entering Terminal mode needs the main loop, so check the guard is in place;
+  -- the PTY behaviour (click or `i` returns to Normal mode) was verified by hand.
+  local guard = vim.api.nvim_get_autocmds { group = "IdeTestPanel", event = "TermEnter", buffer = buf }
+  assert(#guard == 1, "Panel does not keep Normal mode on TermEnter")
+  vim.api.nvim_set_current_win(panel)
+  vim.api.nvim_feedkeys(vim.keycode "<C-c>", "x", false)
+  assert(vim.wait(wait_ms, function() return task:is_complete() end, 50), "Ctrl-C did not stop the Robot run")
+  assert(vim.wo[panel].winbar:find("Stopped", 1, true), "Panel status: " .. vim.wo[panel].winbar)
+  vim.cmd.wincmd "p"
 end)
 
 check("CI validation shortcut runs actionlint and reports workflow failures", function()

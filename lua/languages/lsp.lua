@@ -120,6 +120,7 @@ function M.setup()
     },
   })
   vim.lsp.config("robotcode", require("languages.robot").lsp_config())
+  vim.lsp.config("texlab", require("languages.latex").lsp_config())
   local servers = {
     "clangd",
     "basedpyright",
@@ -132,6 +133,7 @@ function M.setup()
     "jsonls",
     "taplo",
     "marksman",
+    "texlab",
     "robotcode",
   }
   for _, name in ipairs(servers) do

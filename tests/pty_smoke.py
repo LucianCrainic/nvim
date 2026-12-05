@@ -176,7 +176,8 @@ def run(args):
                     editor.set_size(42, 24)
                     editor.until(lambda: editor.expr("&columns") == "42", "compact terminal resize")
                     compact = editor.until(lambda: editor.screen_with("Space ff"), "compact dashboard shortcut")
-                    assert "( o.o )" in compact and "( ^.^ )" in compact, "compact dashboard clipped the artwork"
+                    assert "╔╗╔" in compact and "╝╚╝" in compact, "compact dashboard clipped the logo"
+                    assert "( o.o )" in compact and "( ^.^ )" in compact, "compact dashboard clipped the cats"
                     save("dashboard-compact.txt", compact)
                     editor.set_size(70, 28)
                     editor.until(lambda: editor.expr("&columns") == "70", "narrow terminal resize")
@@ -184,8 +185,9 @@ def run(args):
                         lambda: editor.screen_with(args.dashboard_label), "dashboard at 70 columns"))
                     editor.set_size(100, 34)
                     editor.until(lambda: editor.expr("&columns") == "100", "wide terminal resize")
-                    save("dashboard-wide.txt", editor.until(
-                        lambda: editor.screen_with(args.dashboard_label), "dashboard at 100 columns"))
+                    wide = editor.until(lambda: editor.screen_with(args.dashboard_label), "dashboard at 100 columns")
+                    assert "( o.o )" in wide and "( ^.^ )" in wide and "███╗" in wide, "wide dashboard lost the cats or logo"
+                    save("dashboard-wide.txt", wide)
                     editor.send(" ")
                     save("which-key.txt", editor.until(lambda: editor.screen_with("+Search text"), "WhichKey menu"))
                     editor.send(b"\x1b")
@@ -221,6 +223,16 @@ def run(args):
                     normal = editor.until(lambda: editor.screen_with("NORMAL"), "global statusline")
                     assert "arithmetic.h" in normal.splitlines()[0] and "README.md" in normal.splitlines()[0], "bufferline lost opened buffers"
                     save("normal-window.txt", normal)
+                    editor.send(":")
+                    floating_cmdline = (
+                        "tostring(vim.iter(vim.api.nvim_list_wins()):any(function(win) "
+                        "return vim.api.nvim_win_get_config(win).relative ~= '' "
+                        "and vim.bo[vim.api.nvim_win_get_buf(win)].filetype == 'noice' end))"
+                    )
+                    editor.until(lambda: editor.lua(floating_cmdline) == "true", "floating command line")
+                    save("cmdline-popup.txt", editor.until(lambda: editor.screen_with("Cmdline"), "drawn command line popup"))
+                    editor.send(b"\x1b")
+                    editor.until(lambda: editor.lua(floating_cmdline) == "false", "close floating command line")
                     editor.send(" bp")
                     editor.until(lambda: editor.expr('expand("%:t")') == "arithmetic.h", "previous buffer")
                     editor.send(" bn")
