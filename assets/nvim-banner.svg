@@ -20,8 +20,7 @@
   <circle cx="1030" cy="330" r="220" fill="#e8b86d" opacity=".04"/>
 
   <g transform="translate(64 62)">
-    <image href="icon-512.png" x="0" y="0" width="46" height="46" preserveAspectRatio="xMidYMid meet"/>
-    <text x="64" y="17" fill="#e8b86d" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700" letter-spacing="1">LucianCrainic/nvim</text>
+    <text x="62" y="17" fill="#e8b86d" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700" letter-spacing="1">LucianCrainic/nvim</text>
     <text x="60" y="86" fill="#f2eee7" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="58" font-weight="750" letter-spacing="-2">Neovim IDE</text>
     <text x="62" y="121" fill="#b9b4ac" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="18">A focused editor setup, built around Lua and deliberate workflows.</text>
 
