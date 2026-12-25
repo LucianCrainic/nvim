@@ -113,6 +113,23 @@ FILES = {
             ${word}=    Say Hello
             Should Be Equal    ${word}    hello
     """,
+    # A project of its own: a parent suite's setup must apply to tests run one at a time.
+    "suites/robot.toml": 'output-dir = "results"\n',
+    "suites/cases/__init__.robot": """
+        *** Settings ***
+        Suite Setup    Set Global Variable    ${READY}    yes
+    """,
+    "suites/cases/outcomes.robot": """
+        *** Test Cases ***
+        Needs [parent] Setup?
+            Should Be Equal    ${READY}    yes
+
+        Fails On Purpose
+            Fail    expected
+
+        Skips On Purpose
+            Skip    expected
+    """,
     "robot_errors/invalid.robot": """
         *** Test Cases ***
         Unknown Keyword
@@ -149,6 +166,7 @@ FILES = {
     "compose.yaml": "services:\n  fixture:\n    image: alpine:3.22\n    command: ['true']\n",
     "docker-compose.yml": "services:\n  fixture:\n    image: alpine:3.22\n    bogus_key: true\n",
     ".gitlab-ci.yml": "build:\n  script:\n    - make\n",
+    ".gitlab/ci/invalid.yml": "build:\n  script: make\n  retry: many\n",
     ".gitlab/ci/template.yaml": ".fixture:\n  script: ['true']\n",
     ".github/workflows/test.yml": """
         name: Fixture

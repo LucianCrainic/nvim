@@ -93,17 +93,18 @@ function M.setup()
         keyOrdering = false,
         customTags = { "!reference sequence" },
         schemas = {
-          ["https://json.schemastore.org/github-workflow.json"] = {
+          ["https://www.schemastore.org/github-workflow.json"] = {
             "/.github/workflows/*.yml",
             "/.github/workflows/*.yaml",
           },
-          ["https://json.schemastore.org/gitlab-ci.json"] = {
-            "/.gitlab-ci.yml",
-            "/.gitlab-ci.yaml",
-            "/.gitlab/ci/*.yml",
-            "/.gitlab/ci/*.yaml",
-            "/.gitlab/ci/**/*.yml",
-            "/.gitlab/ci/**/*.yaml",
+          -- SchemaStore only links to GitLab's own schema, so use that file directly.
+          ["https://gitlab.com/gitlab-org/gitlab-foss/-/raw/master/app/assets/javascripts/editor/schema/ci.json"] = {
+            "**/.gitlab-ci.yml",
+            "**/.gitlab-ci.yaml",
+            "**/*.gitlab-ci.yml",
+            "**/*.gitlab-ci.yaml",
+            "**/.gitlab/ci/**/*.yml",
+            "**/.gitlab/ci/**/*.yaml",
           },
           ["https://raw.githubusercontent.com/compose-spec/compose-spec/master/schema/compose-spec.json"] = {
             "**/compose.yml",

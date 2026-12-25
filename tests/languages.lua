@@ -285,6 +285,7 @@ check("Robot Tree-sitter parses Test Tags for folds and spell regions", function
     return "install the Robot parser"
   end
   assert(not parser:parse()[1]:root():has_error(), "Valid Robot syntax produced a Tree-sitter error")
+  assert(vim.treesitter.query.get("robot", "context"), "Robot has no sticky context query")
 end)
 
 -- The robot_syntax group with the highest priority on the first character of `text` in `row`.
@@ -415,8 +416,8 @@ check("YAML language server chooses separate CI/Compose schemas with no generic-
   if optional "yaml-language-server" then return optional "yaml-language-server" end
   for _, item in ipairs {
     { ".github/workflows/test.yml", "github-workflow" },
-    { ".gitlab-ci.yml", "gitlab-ci" },
-    { ".gitlab/ci/template.yaml", "gitlab-ci" },
+    { ".gitlab-ci.yml", "gitlab-org" },
+    { ".gitlab/ci/template.yaml", "gitlab-org" },
     { "compose.yaml", "compose-spec" },
     { "docker-compose.yml", "compose-spec" },
     { "config/generic.yaml" },
@@ -436,6 +437,23 @@ check("YAML language server chooses separate CI/Compose schemas with no generic-
   local buf = open("config/invalid.yaml", "yaml")
   client_for(buf, "yamlls")
   diagnostics(buf, function(value) return value.severity == vim.diagnostic.severity.ERROR end)
+end)
+
+check("GitLab, GitHub and Compose schemas load and validate", function()
+  if optional "yaml-language-server" then return optional "yaml-language-server" end
+  -- A dead schema URL still counts as selected, so check for the mistake it should report.
+  for _, item in ipairs {
+    { ".gitlab/ci/invalid.yml", "Expected" },
+    { ".github/workflows/invalid.yml", "unsupported" },
+    { "docker-compose.yml", "bogus_key" },
+  } do
+    local buf = open(item[1], "yaml")
+    client_for(buf, "yamlls")
+    diagnostics(buf, function(value) return value.message:find(item[2], 1, true) end)
+    for _, value in ipairs(vim.diagnostic.get(buf)) do
+      assert(not value.message:find("Unable to load schema", 1, true), value.message)
+    end
+  end
 end)
 
 check("Docker language server reports a malformed Dockerfile", function()

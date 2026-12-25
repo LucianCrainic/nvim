@@ -34,6 +34,58 @@ local function project_pythonpath(python, root)
   return paths
 end
 
+-- RobotCode with the project's packages on its path, for running it outside the project environment.
+function M.server(root)
+  local server, python = command(root)
+  if not server then return end
+  local pythonpath = python and project_pythonpath(python, root)
+  return server, pythonpath and { PYTHONPATH = pythonpath } or nil
+end
+
+local function imports(python, root, module)
+  local code = "import importlib.util, sys; sys.exit(importlib.util.find_spec(sys.argv[1]) is None)"
+  return vim.system({ python, "-c", code, module }, { cwd = root }):wait(5000).code == 0
+end
+
+-- The outermost suite directory whose __init__ file applies to a suite file.
+local function initialized_suite(file)
+  local top
+  for dir in vim.fs.parents(file) do
+    if vim.fn.glob(vim.fs.joinpath(dir, "__init__.{robot,rst,rest,txt,tsv}")) == "" then break end
+    top = dir
+  end
+  return top
+end
+
+local parses_include = {}
+
+-- Running a file on its own skips the Suite Setup of its parent directories. Robot 6.1
+-- can start from the parent and parse just that file, so use that when it applies.
+function M.file_target(file, root, buf)
+  local top = initialized_suite(file)
+  local python = top and env.python(root, buf)
+  if not python then return file, {} end
+  if parses_include[python] == nil then
+    local code = "import sys, robot.version as v; sys.exit(tuple(map(int, v.VERSION.split('.')[:2])) < (6, 1))"
+    parses_include[python] = vim.system({ python, "-c", code }, { cwd = root }):wait(5000).code == 0
+  end
+  if not parses_include[python] then return file, {} end
+  return top, { "--parseinclude", (file:gsub("[%[%*%?]", "[%0]")) }
+end
+
+-- The debugged run needs an interpreter that has RobotCode. Use the project's own
+-- when it does. Otherwise run Mason's, with the project's packages placed first so
+-- that its Robot Framework version and libraries are the ones being debugged.
+function M.debug_python(root, buf)
+  local python = env.python(root, buf)
+  if python and imports(python, root, "robotcode.debugger") then return python end
+  local robotcode = vim.uv.fs_realpath(vim.fn.exepath "robotcode")
+  local host = robotcode and vim.fs.joinpath(vim.fs.dirname(robotcode), "python")
+  if not host or vim.fn.executable(host) ~= 1 then return end
+  if python and imports(python, root, "robot") then return host, { PYTHONPATH = project_pythonpath(python, root) } end
+  return host
+end
+
 function M.lsp_config()
   return {
     filetypes = { "robot" },
@@ -55,12 +107,8 @@ function M.lsp_config()
       end
     end,
     cmd = function(dispatchers, config)
-      local server, python = command(config.root_dir)
-      local options = { cwd = config.root_dir }
-      if python then
-        local pythonpath = project_pythonpath(python, config.root_dir)
-        if pythonpath then options.env = { PYTHONPATH = pythonpath } end
-      end
+      local server, server_env = M.server(config.root_dir)
+      local options = { cwd = config.root_dir, env = server_env }
       return vim.lsp.rpc.start({ server, "language-server", "--stdio" }, dispatchers, options)
     end,
     settings = {

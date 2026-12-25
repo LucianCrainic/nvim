@@ -12,6 +12,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 from fixtures import make_fixture
 
+SUITES = ["languages", "workflows", "terminal"]
+
 
 def run(command, *, cwd, env, log=None):
     result = subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True, timeout=160)
@@ -52,11 +54,13 @@ def main(args, work):
     run([
         "cmake", "-S", ".", "-B", "build-debug", "-DCMAKE_BUILD_TYPE=Debug", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
     ], cwd=project, env=env, log=work / "configure.log")
-    for suite in ("languages", "workflows"):
+    for suite in [name for name in ("languages", "workflows") if name in args.suite]:
         run([
             args.nvim, "--headless", "-i", "NONE", "-c", "lua dofile(" + json.dumps(str(script_dir / (suite + ".lua"))) + ")",
             "-c", "cquit!",  # Only reachable if the Lua suite returns without setting an exit status.
         ], cwd=project, env=env, log=work / f"{suite}.log")
+    if "terminal" not in args.suite:
+        return
     run([
         sys.executable, str(script_dir / "pty_smoke.py"), "--nvim", args.nvim,
         "--config", env["XDG_CONFIG_HOME"], "--data", env["XDG_DATA_HOME"],
@@ -72,7 +76,9 @@ if __name__ == "__main__":
     parser.add_argument("--work", type=Path, help="empty directory for retaining test fixtures and logs")
     parser.add_argument("--python-tools", action="store_true", help="install test tools in the disposable fixture environment")
     parser.add_argument("--strict", action="store_true", help="treat a missing language tool or parser as a failure")
+    parser.add_argument("--suite", action="append", choices=SUITES, help="run one suite; repeat for more (default: all)")
     arguments = parser.parse_args()
+    arguments.suite = arguments.suite or SUITES
     if arguments.work:
         arguments.work.mkdir(parents=True, exist_ok=True)
         if any(arguments.work.iterdir()):

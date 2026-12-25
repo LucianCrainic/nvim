@@ -23,9 +23,15 @@ function M.setup()
         },
       },
     },
-    sources = { "filesystem", "buffers", "git_status" },
+    sources = { "filesystem", "buffers", "git_status", "ide.test_tree" },
     source_selector = {
       winbar = true,
+      sources = {
+        { source = "filesystem", display_name = "󰉓 Files" },
+        { source = "buffers", display_name = "󰈚 Bufs" },
+        { source = "git_status", display_name = "󰊢 Git" },
+        { source = "tests", display_name = "󰙨 Tests" },
+      },
       content_layout = "center",
       tabs_layout = "equal",
       separator = { left = "▏", right = "▕" },

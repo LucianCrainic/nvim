@@ -52,4 +52,14 @@ return {
     dependencies = { "nvim-tree/nvim-web-devicons" },
     opts = function() return require("ide.theme").bufferline() end,
   },
+  {
+    -- Keeps the enclosing job, class or function visible while scrolling long files.
+    "nvim-treesitter/nvim-treesitter-context",
+    event = { "BufReadPost", "BufNewFile" },
+    opts = {
+      max_lines = 3,
+      multiline_threshold = 1,
+      on_attach = function(buf) return not vim.b[buf].ide_large_file end,
+    },
+  },
 }

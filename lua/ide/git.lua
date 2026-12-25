@@ -54,10 +54,10 @@ local function show_output(title, output, error_text)
   end)
 end
 
-local function run_git(args, callback)
+local function run_git(args, callback, cwd)
   vim.system(
     vim.list_extend({ "git" }, args),
-    { cwd = repo_root(), text = true },
+    { cwd = cwd or repo_root(), text = true },
     function(result) callback(result) end
   )
 end
@@ -128,6 +128,37 @@ function M.open_lazygit()
   end
 end
 
+-- Diffview works on the repository that contains the current file, which can be nested in the project.
+local function file_repository() return vim.fs.root(0, ".git") or repo_root() end
+
+-- Opens the three-way merge view when a merge, rebase or cherry-pick has stopped on conflicts.
+function M.resolve_merge()
+  run_git({ "diff", "--name-only", "--diff-filter=U" }, function(result)
+    vim.schedule(function()
+      if result.code ~= 0 then
+        vim.notify(vim.trim(result.stderr or "Unable to list conflicts"), vim.log.levels.ERROR)
+      elseif vim.trim(result.stdout or "") == "" then
+        vim.notify "No conflicted files"
+      else
+        vim.cmd "DiffviewOpen"
+      end
+    end)
+  end, file_repository())
+end
+
+-- Shows what the current branch changes relative to the remote's default branch, like a merge request.
+function M.review_branch()
+  run_git({ "symbolic-ref", "--short", "refs/remotes/origin/HEAD" }, function(result)
+    vim.schedule(function()
+      local base = vim.trim(result.stdout or "")
+      if result.code == 0 and base ~= "" then return vim.cmd("DiffviewOpen " .. base .. "...HEAD") end
+      vim.ui.input({ prompt = "Compare with branch: ", default = "main" }, function(branch)
+        if branch and branch ~= "" then vim.cmd("DiffviewOpen " .. vim.fn.fnameescape(branch) .. "...HEAD") end
+      end)
+    end)
+  end, file_repository())
+end
+
 function M.gitsigns()
   return {
     signs = {
@@ -175,6 +206,19 @@ function M.setup_keys()
   keys("n", "<leader>gd", function() vim.cmd "DiffviewOpen" end, "Review working tree diff")
   keys("n", "<leader>gD", function() vim.cmd "DiffviewFileHistory %" end, "View file history")
   keys("n", "<leader>gH", function() vim.cmd "DiffviewFileHistory" end, "View repository history")
+  keys("n", "<leader>gm", M.resolve_merge, "Resolve merge conflicts side by side")
+  keys("n", "<leader>gM", M.review_branch, "Review branch against the default branch")
+  for _, item in ipairs {
+    { "o", "ResolveOurs", "Conflict: keep ours (current branch)" },
+    { "t", "ResolveTheirs", "Conflict: keep theirs (incoming)" },
+    { "b", "ResolveBoth", "Conflict: keep both" },
+    { "n", "ResolveNone", "Conflict: keep neither" },
+    { "l", "ResolveList", "List conflicts in this file" },
+  } do
+    keys("n", "<leader>gx" .. item[1], "<cmd>" .. item[2] .. "<CR>", item[3])
+  end
+  keys("n", "]x", "<cmd>ResolveNext<CR>", "Next merge conflict")
+  keys("n", "[x", "<cmd>ResolvePrev<CR>", "Previous merge conflict")
   keys("n", "<leader>gb", function()
     require("telescope.builtin").git_branches {
       cwd = repo_root(),

@@ -19,6 +19,25 @@ Save the file, put the cursor within a test, and press `Space tt`. `Space tf` ru
 
 With RobotCode installed, the editor uses `robotcode run` and honors its project config and selected profile. `Space ta` runs a saved Robot suite with an argument file. `Space tl`, `Space tr`, and `Space to` open the latest HTML log, HTML report, and XML output. Each run writes to a separate directory under Neovim's state directory so multiple runs can finish independently.
 
+Running or debugging one Robot file starts from the outermost parent directory with an `__init__` file, so the parents' Suite Setup and Teardown apply. This needs Robot Framework 6.1.
+
+## Browse, run and debug tests
+
+`Space ts` opens the Tests tab of the sidebar, beside Files, Buffers and Git. It lists Robot, pytest and CTest tests of the current project and selects the test at the cursor. RobotCode, pytest and CTest do the discovery, so their own configuration decides what appears. Listing pytest tests imports the test modules. CTest needs a configured and built project.
+
+| Key | Action |
+| --- | --- |
+| `Enter` | Go to the test, or expand and collapse a suite |
+| `o`, `s`, `S` | Open the source in the window, a vertical or a horizontal split |
+| `r` | Run the test, class, file, folder or framework under the cursor |
+| `d` | Debug it. Set breakpoints with `Space db` first |
+| `v` | Show or hide the output panel |
+| `R` | Find tests again. Saving a test file does this too |
+| `<`, `>` | Switch to the neighbouring sidebar tab |
+| `?` | Show every key |
+
+Icons show the latest result of each test, including runs started with `Space tt`, `Space tf` and the debugger. A suite shows a failure if any of its tests failed. `Space td` debugs the pytest or Robot test at the cursor without the tree.
+
 ## Configure a project
 
 Place `.nvim-ide.json` in the relevant project root and include the sections you use. Tasks run only when selected from `Space mp`. Every task is an argument array with the executable first. Existing processes retain their working directory.
@@ -48,3 +67,7 @@ Place `.nvim-ide.json` in the relevant project root and include the sections you
 Use `Space mv` to validate the current Dockerfile, Compose file, GitHub workflow, or YAML file. Local GitLab checks combine YAML lint and language-server schema validation. Use the GitLab CI lint page for full pipeline and remote-include evaluation.
 
 Git actions are explicit. `Space gs` opens Git status, `Space gd` reviews diffs and conflicts, `Space ghs` stages a hunk, and `Space gc` prompts for a commit message for staged changes. The optional LazyGit application is available from `Space gg`.
+
+## Resolve merge conflicts
+
+A file with conflict markers is highlighted when it opens. `]x` and `[x` move between conflicts, `Space gxo` keeps ours, `Space gxt` theirs, `Space gxb` both and `Space gxn` neither. `Space gxl` lists the file's conflicts. `Space gm` opens every conflicted file in a three-way view, and `g?` there shows its keys. During a rebase, "ours" is the branch being rebased onto. `Space gM` reviews the current branch against the remote's default branch, like a merge request.

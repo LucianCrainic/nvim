@@ -78,6 +78,7 @@ Generated from the configuration with `:IdeKeyDocs`. Space is the leader.
 | `Space gB` | n | All buffers | Blame current line |
 | `Space gD` | n | All buffers | View file history |
 | `Space gH` | n | All buffers | View repository history |
+| `Space gM` | n | All buffers | Review branch against the default branch |
 | `Space gS` | n | All buffers | Choose and switch Git branch |
 | `Space gb` | n | All buffers | Search Git branches |
 | `Space gc` | n | All buffers | Commit staged changes |
@@ -90,7 +91,13 @@ Generated from the configuration with `:IdeKeyDocs`. Space is the leader.
 | `Space ghs` | n | All buffers | Stage hunk |
 | `Space ghs` | x | All buffers | Stage selected hunk |
 | `Space gl` | n | All buffers | Search Git commits |
+| `Space gm` | n | All buffers | Resolve merge conflicts side by side |
 | `Space gs` | n | All buffers | Show Git status |
+| `Space gxb` | n | All buffers | Conflict: keep both |
+| `Space gxl` | n | All buffers | List conflicts in this file |
+| `Space gxn` | n | All buffers | Conflict: keep neither |
+| `Space gxo` | n | All buffers | Conflict: keep ours (current branch) |
+| `Space gxt` | n | All buffers | Conflict: keep theirs (incoming) |
 | `Space ha` | n | All buffers | Audit shortcut registration |
 | `Space hh` | n | All buffers | Search help |
 | `Space hk` | n | All buffers | Search shortcuts |
@@ -121,10 +128,10 @@ Generated from the configuration with `:IdeKeyDocs`. Space is the leader.
 | `Space mv` | n | All buffers | Validate Dockerfile, Compose, workflow or YAML |
 | `Space oa` | n | tex, plaintex | Toggle LaTeX build on save |
 | `Space ob` | n | tex, plaintex | Build LaTeX document with Tectonic |
-| `Space op` | n | tex, plaintex | Preview PDF in browser |
 | `Space op` | n | markdown | Preview Markdown in browser |
-| `Space os` | n | markdown | Stop Markdown preview |
+| `Space op` | n | tex, plaintex | Preview PDF in browser |
 | `Space os` | n | tex, plaintex | Stop PDF preview server |
+| `Space os` | n | markdown | Stop Markdown preview |
 | `Space pd` | n | All buffers | Open directory as project |
 | `Space pp` | n | All buffers | Open recent project |
 | `Space pr` | n | All buffers | Set working directory to project root |
@@ -153,11 +160,13 @@ Generated from the configuration with `:IdeKeyDocs`. Space is the leader.
 | `Space tC` | n | All buffers | Run matching CTest tests |
 | `Space ta` | n | robot, robotframework | Run Robot suite with an argument file |
 | `Space tc` | n | All buffers | Run CTest |
+| `Space td` | n | All buffers | Debug nearest Python or Robot test |
 | `Space tf` | n | All buffers | Run tests in current file |
 | `Space tl` | n | robot, robotframework | Open latest Robot log |
 | `Space to` | n | robot, robotframework | Open latest Robot XML output |
 | `Space tp` | n | All buffers | Run project tests |
 | `Space tr` | n | robot, robotframework | Open latest Robot report |
+| `Space ts` | n | All buffers | Toggle test tree |
 | `Space tt` | n | All buffers | Run nearest Python or Robot test |
 | `Space tv` | n | All buffers | Toggle test output panel |
 | `Space ut` | n | All buffers | Toggle transparency |
@@ -202,10 +211,12 @@ Generated from the configuration with `:IdeKeyDocs`. Space is the leader.
 | `Space zr` | n | All buffers | Unfold all |
 | `-` | n | All buffers | Open file explorer |
 | `[c` | n | All buffers | Previous Git hunk |
+| `[x` | n | All buffers | Previous merge conflict |
 | `]c` | n | All buffers | Next Git hunk |
-| `gd` | n | tex, plaintex | Go to LaTeX definition or included file |
+| `]x` | n | All buffers | Next merge conflict |
 | `gd` | n | c, cpp, c.doxygen, cpp.doxygen, python, lua, sh, bash, cmake | Go to definition |
 | `gd` | n | robot | Go to Robot keyword or variable definition |
+| `gd` | n | tex, plaintex | Go to LaTeX definition or included file |
 | `<M-h>` | n | All buffers | Move line or selection left |
 | `<M-h>` | x | All buffers | Move line or selection left |
 | `<M-j>` | n | All buffers | Move line or selection down |

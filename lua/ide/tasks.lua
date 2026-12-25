@@ -1,6 +1,7 @@
 local M = {}
 local project = require "core.project"
 local env = require "languages.env"
+local tests = require "ide.tests"
 local selected_types = {}
 
 local function warn(message) vim.notify(message, vim.log.levels.WARN) end
@@ -11,11 +12,12 @@ local function start(label, root, cmd, opts)
   if not executable then
     return warn(("Executable %s is missing. Check the project environment or the dependency guide."):format(cmd[1]))
   end
+  -- A list runs without a shell, which would expand brackets in test names and patterns.
   local task = require("overseer").new_task {
     name = label,
-    cmd = executable,
-    args = vim.list_slice(cmd, 2),
+    cmd = vim.list_extend({ executable }, cmd, 2),
     cwd = root,
+    env = opts.env,
     components = {
       {
         "on_output_quickfix",
@@ -45,8 +47,6 @@ end
 
 local cmake_markers = { { "CMakePresets.json", "CMakeUserPresets.json" }, "CMakeLists.txt" }
 local make_markers = { { "GNUmakefile", "makefile", "Makefile" } }
-local python_markers = { { "pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini" }, ".nvim-ide.json", ".git" }
-local robot_markers = { { "robot.toml", "robot.yaml", "robot.yml", "pyproject.toml" }, ".nvim-ide.json", ".git" }
 
 local function build_root()
   local root = project.root()
@@ -158,22 +158,40 @@ local function pytest_name()
   if names[#names] and names[#names]:match "^test" then return table.concat(names, "::") end
 end
 
-function M.pytest(scope)
+-- Loads the results a run wrote to `path()` into the test tree whenever it finishes.
+local function track_results(task, selection, path)
+  task:subscribe("on_complete", function()
+    vim.schedule(function() tests.record(selection, path()) end)
+  end)
+end
+
+local function run_pytest(selection, opts)
+  local python = env.python(selection.root, opts.buf)
+  if not python then return warn("Python is unavailable for " .. selection.root) end
+  local results = vim.fn.tempname()
+  local args, variables = tests.pytest_command(selection, results)
+  local cmd = vim.list_extend({ python, "-m", "pytest" }, args)
+  local task = start(opts.label, selection.root, cmd, { env = variables, open_quickfix = opts.open_quickfix })
+  if task then track_results(task, selection, function() return results end) end
+  return task
+end
+
+-- Describes the test at the cursor or the current file, for running and debugging.
+local function pytest_selection(scope)
   local file = scope ~= "project" and saved_buffer()
   if scope ~= "project" and not file then return end
-  local root = project.root(0, python_markers)
-  local python = env.python(root)
-  if not python then return warn("Python is unavailable for " .. root) end
-  local settings = table_setting(project.settings(root), "pytest")
-  local args = vim.list_extend({ python, "-m", "pytest" }, string_list(settings.args))
+  local ids = file and { file } or {}
   if scope == "nearest" then
     local node = pytest_name()
     if not node then return warn "Place the cursor inside a pytest test" end
-    table.insert(args, file .. "::" .. node)
-  elseif file then
-    table.insert(args, file)
+    ids = { file .. "::" .. node }
   end
-  return start("Pytest " .. scope, root, args)
+  return { framework = "pytest", root = env.test_root(0, env.python_markers), label = scope, ids = ids }
+end
+
+function M.pytest(scope)
+  local selection = pytest_selection(scope)
+  if selection then return run_pytest(selection, { label = "Pytest " .. selection.label, buf = 0 }) end
 end
 
 function M.robot_test_name(buf, row)
@@ -240,14 +258,11 @@ local function open_artifact(path)
   end
 end
 
-function M.robot(scope, opts)
-  opts = opts or {}
-  local file = scope ~= "project" and saved_buffer()
-  if scope ~= "project" and not file then return end
-  local root = project.root(0, robot_markers)
-  local python = env.python(root)
+local function run_robot(selection, opts)
+  local root = selection.root
+  local python = env.python(root, opts.buf)
   if not python then return warn("Python is unavailable for " .. root) end
-  local settings = table_setting(project.settings(root), "robot")
+  local own, extra, settings = tests.robot_options(root)
   local python_bin = vim.fs.dirname(python)
   local robotcode = vim.fs.joinpath(python_bin, "robotcode")
   if vim.fn.executable(robotcode) ~= 1 then
@@ -256,29 +271,23 @@ function M.robot(scope, opts)
   end
   local args = { python, "-m", "robot" }
   if robotcode then
-    args = { robotcode }
-    if type(settings.config) == "string" then vim.list_extend(args, { "-c", settings.config }) end
-    if type(settings.profile) == "string" then vim.list_extend(args, { "-p", settings.profile }) end
+    args = vim.list_extend({ robotcode }, own)
     table.insert(args, "run")
-  elseif settings.profile or settings.config then
+  elseif #own > 0 then
     return warn "Install RobotCode in the project environment to run its configured profiles"
   end
-  vim.list_extend(args, string_list(settings.args))
+  vim.list_extend(args, extra)
   local argumentfile = opts.argumentfile or settings.argumentfile
   if type(argumentfile) == "string" and argumentfile ~= "" then
     vim.list_extend(args, { "--argumentfile", argumentfile })
   end
-  if scope == "nearest" then
-    local name = M.robot_test_name()
-    if not name then return warn "Place the cursor inside a Robot test case or task" end
-    vim.list_extend(args, { "--test", name })
-  end
-  table.insert(args, file or (type(settings.suite) == "string" and settings.suite or root))
-  local label = scope == "nearest" and ("Robot: " .. args[#args - 1]) or ("Robot: " .. vim.fs.basename(args[#args]))
+  vim.list_extend(args, selection.args)
+  vim.list_extend(args, selection.targets)
   -- The output panel already shows failures, so keep the quickfix list closed.
-  local task = start(label, root, args, { open_quickfix = "never" })
+  local task = start("Robot: " .. selection.label, root, args, { open_quickfix = "never" })
   if not task then return end
   track_artifacts(task, root)
+  track_results(task, selection, function() return task_artifacts[task.id].output end)
   require("ide.test_panel").show(task, {
     keys = {
       {
@@ -296,8 +305,94 @@ function M.robot(scope, opts)
   return task
 end
 
+local function robot_selection(scope)
+  local file = scope ~= "project" and saved_buffer()
+  if scope ~= "project" and not file then return end
+  local root = env.test_root(0, env.robot_markers)
+  local suite = project.settings(root).robot
+  suite = type(suite) == "table" and type(suite.suite) == "string" and suite.suite or root
+  local selection = { framework = "robot", root = root, targets = { file or suite }, args = {} }
+  selection.label = vim.fs.basename(selection.targets[1])
+  if file then
+    local target, args = require("languages.robot").file_target(file, root, 0)
+    selection.targets, selection.args = { target }, args
+  end
+  if scope == "nearest" then
+    local name = M.robot_test_name()
+    if not name then return warn "Place the cursor inside a Robot test case or task" end
+    vim.list_extend(selection.args, { "--test", tests.robot_pattern(name) })
+    selection.label = name
+  end
+  return selection
+end
+
+function M.robot(scope, opts)
+  local selection = robot_selection(scope)
+  if selection then return run_robot(selection, vim.tbl_extend("force", { buf = 0 }, opts or {})) end
+end
+
+local function run_ctest(selection)
+  local results = vim.fn.tempname()
+  local args = { "ctest", "--test-dir", selection.dir, "--output-on-failure", "--output-junit", results }
+  if #selection.names > 0 then vim.list_extend(args, { "-R", tests.ctest_pattern(selection.names) }) end
+  local task = start("CTest: " .. selection.label, selection.root, args, { open_quickfix = "never" })
+  if task then track_results(task, selection, function() return results end) end
+  return task
+end
+
+local function saved_sources(node)
+  local path = node.path and vim.uv.fs_realpath(node.path)
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.bo[buf].modified and vim.bo[buf].buftype == "" then
+      local name = vim.uv.fs_realpath(vim.api.nvim_buf_get_name(buf))
+      if name and (not path or name == path or vim.startswith(name, path .. "/")) then
+        warn("Save " .. vim.fs.basename(name) .. " before running tests")
+        return false
+      end
+    end
+  end
+  return true
+end
+
+-- Runs any node of the test tree in the output panel and marks its tests as they finish.
+function M.run_test_node(node)
+  if not node.select or not saved_sources(node) then return end
+  local finish = tests.mark_running(node)
+  local selection, task = node.select, nil
+  if selection.framework == "robot" then
+    task = run_robot(selection, {})
+  elseif selection.framework == "pytest" then
+    task = run_pytest(selection, { label = "Pytest: " .. selection.label, open_quickfix = "never" })
+  else
+    task = run_ctest(selection)
+  end
+  if not task then return finish() end
+  if selection.framework ~= "robot" then require("ide.test_panel").show(task, { keys = {} }) end
+  -- Runs after the results are recorded, because both are scheduled in order.
+  task:subscribe("on_complete", function() vim.schedule(finish) end)
+  return task
+end
+
+function M.debug_test_node(node)
+  if not node.select or not saved_sources(node) then return end
+  require("languages.debug").debug_tests(node.select)
+end
+
+local function debug_nearest()
+  local ft = vim.bo.filetype
+  local selection
+  if ft == "robot" or ft == "robotframework" then
+    selection = robot_selection "nearest"
+  elseif ft == "python" then
+    selection = pytest_selection "nearest"
+  else
+    return warn "Debug nearest is available in Python and Robot buffers. Use the test tree for CTest."
+  end
+  if selection then require("languages.debug").debug_tests(selection) end
+end
+
 local function open_robot(kind)
-  local root = project.root(0, robot_markers)
+  local root = env.test_root(0, env.robot_markers)
   local path = (robot_artifacts[root] or {})[kind]
   if not (path and vim.uv.fs_stat(path)) then path = default_artifact(root, kind) end
   if not path then return warn("Run a Robot test to generate " .. artifact_files[kind]) end
@@ -398,6 +493,8 @@ function M.setup()
   map("n", "<leader>tt", function() run_test "nearest" end, "Run nearest Python or Robot test")
   map("n", "<leader>tf", function() run_test "file" end, "Run tests in current file")
   map("n", "<leader>tp", function() run_test "project" end, "Run project tests")
+  map("n", "<leader>td", debug_nearest, "Debug nearest Python or Robot test")
+  map("n", "<leader>ts", function() vim.cmd "Neotree tests toggle left" end, "Toggle test tree")
   map("n", "<leader>tc", function() M.ctest() end, "Run CTest")
   map("n", "<leader>tv", function() require("ide.test_panel").toggle() end, "Toggle test output panel")
   map("n", "<leader>tC", function()

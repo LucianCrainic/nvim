@@ -7,6 +7,8 @@
 | Robot keywords or library imports are unresolved | Check `:checkhealth vim.lsp` and the selected project environment. Mason RobotCode uses that environment’s package directories. Use project-local RobotCode when libraries require a different Python version |
 | Robot folds stop after Settings | Run `:TSInstall! robot` and reopen Neovim to pick up the configured Robot grammar |
 | Robot colours differ from VSCode | `:Inspect` names the group under the cursor. `@lsp.type` groups come from RobotCode, so check that it is attached with `:checkhealth vim.lsp`. Without it, only the grammar colours apply, as in VSCode before RobotCode starts |
+| The test tree is missing tests | A message in the tree shows the tool's error. Check that the framework runs in the project environment, and for CTest that the project is built. `R` searches again |
+| "Unable to load schema" on a YAML file | The schema URL in `languages.lsp` moved or the network is down. `tests/run.py --suite languages` checks that each one loads |
 | clangd can't find a header | Configure the intended target with `Space mc` and select the matching build directory with `Space md`. Check the entry for that translation unit in `compile_commands.json` |
 | No parser or stale highlights | Run the parser bootstrap or `:TSUpdate`, then reopen the buffer. Files above the size cutoff use ordinary Vim syntax |
 | Format action does nothing | `:ConformInfo` shows available formatters. `Space lf` formats explicitly |

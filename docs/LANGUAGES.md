@@ -8,7 +8,7 @@ Neovim's native LSP client uses nvim-lspconfig server definitions. Open `:checkh
 | Python | basedpyright for types and navigation, Ruff LSP for linting, Ruff formatter, debugpy |
 | CMake | neocmakelsp, cmake-format |
 | Make | Vim syntax, checkmake, make/quickfix tasks |
-| Robot and resource | RobotCode LSP; Robot Framework runner |
+| Robot and resource | RobotCode LSP, debugger and test discovery; Robot Framework runner |
 | Dockerfile | Docker language server, hadolint |
 | Compose, YAML, GitLab CI, GitHub Actions | yaml-language-server, yamllint, explicit schemas |
 | Shell | bash-language-server, ShellCheck, shfmt |
@@ -24,7 +24,7 @@ Press `gd` or `Space ld` on a keyword or variable to jump to its definition. Use
 
 Neovim prefers RobotCode in the project's `.venv`, `venv`, `.env`, or activated environment. If that environment contains only Robot Framework and its libraries, the Mason RobotCode server receives the selected interpreter's package directories through its own `PYTHONPATH`. Install `robotcode[languageserver]` inside the project if libraries require a different Python version from Mason's. RobotCode analysis still reports errors such as unknown keywords. Set `"robot": { "robocop": true }` in the project's `.nvim-ide.json` to opt into Robocop style diagnostics.
 
-RobotCode profiles and `robot.toml` control project settings. See [project workflows](PROJECTS.md) for running tests and collecting reports. For debugging, install the `debugger` extra in the project environment, set a breakpoint on a keyword line with `Space db`, and start the current suite with `Space dc`.
+RobotCode profiles and `robot.toml` control project settings. See [project workflows](PROJECTS.md) for running tests and collecting reports. Set a breakpoint on a keyword line with `Space db`, then debug the test at the cursor with `Space td` or the whole suite file with `Space dc`. The debugger uses the project's interpreter when it has `robotcode[debugger]`. Otherwise it runs Mason's RobotCode with the project's packages first on its path, so the project's own Robot Framework version and libraries are debugged. Compiled libraries built for a different Python version than Mason's need `robotcode[debugger]` in the project environment.
 
 ## Documents
 
@@ -34,6 +34,6 @@ texlab supplies completion, `gd` to labels, citations, macros and `\input` files
 
 `Space op` previews the current document in the default browser. For LaTeX it builds the PDF if it is missing or stale, then opens a page served from `127.0.0.1` on a free port. The page reloads the PDF a moment after each rebuild, from any source including a terminal, Tectonic keeps the PDF document identifier stable across rebuilds, which PDF.js-based viewers such as Firefox's use to restore the previous page and zoom. For Markdown, live-preview.nvim renders the buffer and updates it while typing, without saving. Its server roots at the working directory so relative images resolve, and falls back to the file's directory for files outside it. `Space os` stops the preview server for the current document type.
 
-YAML schemas are restricted to `.github/workflows/`, `.gitlab-ci.yml`, `.gitlab/ci/`, and conventional Compose filenames. For GitLab templates elsewhere, add a first-line modeline `# yaml-language-server: $schema=https://json.schemastore.org/gitlab-ci.json`; modelines can also override an automatic association. The GitLab `!reference` tag is recognized. Schemas require network access on first use and cannot replace server-side GitLab CI validation or `actionlint`; Compose files can be checked with `docker compose config`.
+YAML schemas are restricted to `.github/workflows/`, `.gitlab-ci.yml`, `*.gitlab-ci.yml`, `.gitlab/ci/`, and conventional Compose filenames. For GitLab templates elsewhere, add a first-line modeline `# yaml-language-server: $schema=https://gitlab.com/gitlab-org/gitlab-foss/-/raw/master/app/assets/javascripts/editor/schema/ci.json`; modelines can also override an automatic association. The GitLab `!reference` tag is recognized. Schemas require network access on first use and cannot replace server-side GitLab CI validation or `actionlint`; Compose files can be checked with `docker compose config`.
 
-Debugging uses `<Space>dc` to launch, `<Space>db` for a breakpoint, and the `<Space>d` menu for stepping, watches and panels. Native launch prompts for an executable compiled with debug symbols. Python uses the selected project interpreter for the debuggee; the debugpy adapter must be installed separately. Debugger adapters and external tools are optional until their workflows are used.
+Debugging uses `<Space>dc` to launch, `<Space>db` for a breakpoint, and the `<Space>d` menu for stepping, watches and panels. Native launch prompts for an executable compiled with debug symbols. The prompt remembers the last executable. Python uses the project's virtual environment, or the first Python on PATH that starts, for the debuggee; the debugpy adapter must be installed separately. Debugger adapters and external tools are optional until their workflows are used.
